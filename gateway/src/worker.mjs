@@ -3,6 +3,7 @@
 const HUB_ORIGIN = "https://huggingface.co";
 const MAX_JSON_BYTES = 5 * 1024 * 1024;
 const MAX_CARD_BYTES = 1024 * 1024;
+const CONFIG_FILES = new Set(["config.json", "tokenizer_config.json", "generation_config.json", "adapter_config.json"]);
 const QUERY_KEYS = new Set([
   "sort", "direction", "limit", "pipeline_tag", "full", "cardData",
   "search", "author", "filter", "library", "language", "gated",
@@ -31,14 +32,17 @@ function classifyPath(pathname) {
   if (segments.length === 5 && safeSegment(segments[0]) && safeSegment(segments[1]) &&
       (segments[2] === "raw" || segments[2] === "resolve") &&
       safeSegment(segments[3]) && segments[4] === "README.md") return "card";
+  if (segments.length === 5 && safeSegment(segments[0]) && safeSegment(segments[1]) &&
+      (segments[2] === "raw" || segments[2] === "resolve") &&
+      /^[a-f0-9]{40}$/i.test(segments[3]) && CONFIG_FILES.has(segments[4])) return "config";
   return null;
 }
 
 function validateQuery(url, route) {
   if (url.search.length > 4096 || [...url.searchParams].length > 16) return false;
-  if (route === "card" && url.search) return false;
+  if ((route === "card" || route === "config") && url.search) return false;
   for (const [key, value] of url.searchParams) {
-    if (!QUERY_KEYS.has(key) || value.length > 256) return false;
+    if (!QUERY_KEYS.has(key) || value.length > (key === "cursor" ? 2048 : 256)) return false;
     if (key === "limit" && (!/^[0-9]+$/.test(value) || +value < 1 || +value > 1000)) return false;
   }
   return true;
@@ -52,6 +56,7 @@ function corsHeaders(request, env) {
     "Access-Control-Allow-Origin": allowed.length ? (origin || allowed[0]) : "*",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Accept, Content-Type",
+    "Access-Control-Expose-Headers": "Link, Retry-After, X-Repo-Commit, X-Deeplined-Pagination",
     "Access-Control-Max-Age": "600"
   };
   if (allowed.length) headers.Vary = "Origin";
@@ -135,7 +140,7 @@ export default {
     }
 
     const upstreamUrl = HUB_ORIGIN + url.pathname + url.search;
-    const ttl = route === "card" ? 900 : route === "models" ? 90 : 300;
+    const ttl = route === "card" || route === "config" ? 900 : route === "models" ? 90 : 300;
     let upstream;
     try {
       upstream = await fetch(upstreamUrl, {
@@ -154,7 +159,7 @@ export default {
 
     let bytes;
     try {
-      bytes = await readLimited(upstream, route === "card" ? MAX_CARD_BYTES : MAX_JSON_BYTES);
+      bytes = await readLimited(upstream, route === "card" || route === "config" ? MAX_CARD_BYTES : MAX_JSON_BYTES);
     } catch (error) {
       if (error instanceof RangeError) return respond(413, { error: "response_too_large" }, cors);
       return respond(502, { error: "upstream_read_failed" }, cors);
@@ -166,6 +171,13 @@ export default {
       "Cache-Control": upstream.ok ? "public, max-age=" + ttl : "no-store",
       "X-Content-Type-Options": "nosniff"
     };
+    const revision = upstream.headers.get("x-repo-commit");
+    if (revision && /^[a-f0-9]{40}$/i.test(revision)) headers["X-Repo-Commit"] = revision;
+    if (/\/api\/models\/[^/]+\/[^/]+\/tree\//.test(url.pathname)) {
+      const link = upstream.headers.get("link");
+      if (link && link.length <= 8192) headers.Link = link;
+      if (!link || link.length <= 8192) headers["X-Deeplined-Pagination"] = "complete";
+    }
     const retryAfter = upstream.headers.get("retry-after");
     if (upstream.status === 429 && retryAfter && /^[0-9]{1,5}$/.test(retryAfter)) {
       headers["Retry-After"] = retryAfter;

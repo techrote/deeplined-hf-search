@@ -794,7 +794,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 // ── App Version ──
-const APP_VERSION = '261027.02';
+const APP_VERSION = '261208.01';
 
 // See DESIGN.md — architecture decisions, data flow, and configuration reference.
 let _authorData = [];
@@ -1122,7 +1122,9 @@ function bailQueueItem(item, cleanup) {
 const _apiTimestamps = [];
 let _apiTimestampHead = 0;
 const _inflightFetches = new Map();
-const _inflightControllers = new Map(); // url → AbortController (aborted on Clear Cache)
+const _inflightControllers = new Map();
+const _backoffItems = new Map();
+let _queueConsumerSerial = 0;
 
 // ── API Request Manager ──
 // Queue-based dispatcher: callers push work items via fetchJson(), the manager dequeues
@@ -1574,6 +1576,8 @@ function resetAppState() {
   _apiTimestamps.length = 0;
   _inflightChildren.clear();
   _inflightFetches.clear();
+  for (const item of _backoffItems.values()) item.reject(new Error("stale generation"));
+  _backoffItems.clear();
   for (const item of _workQueue) { item.reject(new Error("stale generation")); }
   _workQueue.length = 0;
   _dequeueScheduled = false;
@@ -1613,6 +1617,7 @@ let _uiRafId = null;
 
 // ── Queue-based API Request Manager ──
 //   fetchJson → _scheduleDequeue → _dequeueNext → _dispatchFetchWithRetry
+// BEGIN GENERATED QUEUED TRANSPORT
 function fetchResource(url, responseType) {
   try { url = resolveHubApiUrl(url); }
   catch (error) { return Promise.reject(error); }
@@ -1623,45 +1628,67 @@ function fetchJson(url) {
   catch (error) { return Promise.reject(error); }
   return fetchQueuedResource(url, "json");
 }
-
 function fetchText(url) {
   try { url = resolveHubApiUrl(url); }
   catch (error) { return Promise.reject(error); }
   return fetchQueuedResource(url, "text");
 }
-
-function fetchQueuedResource(url, responseType) {
-  const key = responseType === "json" ? url : responseType + ":" + url;
-
+function fetchResearchMetadata(url, options = {}) {
+  try { url = resolveHubApiUrl(url); }
+  catch (error) { return Promise.reject(error); }
+  return fetchQueuedResource(url, "research", options);
+}
+function queueAbortError() {
+  const error = new Error("Metadata request cancelled");
+  error.name = "AbortError";
+  return error;
+}
+function fetchQueuedResource(url, responseType, options = {}) {
+  if (options.signal?.aborted) return Promise.reject(queueAbortError());
+  const baseKey = responseType === "json" ? url : responseType + ":" + url;
+  const key = options.signal ? baseKey + ":consumer:" + (++_queueConsumerSerial) : baseKey;
   const existing = _inflightFetches.get(key);
   if (existing) return existing;
-
-  let resolve, reject;
+  let resolve, reject, settled = false;
   const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  _workQueue.push({ url, key, responseType, resolve, reject, generation: _fetchGeneration, retries: 0 });
-  _scheduleDequeue();
-
+  const finish = (callback, value) => {
+    if (settled) return;
+    settled = true;
+    options.signal?.removeEventListener("abort", onAbort);
+    if (item.retryTimer !== null) clearTimeout(item.retryTimer);
+    _backoffItems.delete(key);
+    callback(value);
+  };
+  const item = { url, key, responseType, generation: _fetchGeneration, retries: 0,
+    maxBytes: Number.isSafeInteger(options.maxBytes) && options.maxBytes > 0 ? Math.min(options.maxBytes, 5 * 1024 * 1024) : 5 * 1024 * 1024,
+    cancelled: false, retryTimer: null,
+    resolve: value => finish(resolve, value), reject: error => finish(reject, error) };
+  const onAbort = () => {
+    item.cancelled = true;
+    const position = _workQueue.indexOf(item);
+    if (position >= 0) _workQueue.splice(position, 1);
+    _inflightControllers.get(key)?.abort();
+    item.reject(queueAbortError());
+    _scheduleDequeue();
+  };
+  options.signal?.addEventListener("abort", onAbort, { once: true });
+  _workQueue.push(item);
   _inflightFetches.set(key, promise);
   const forget = () => {
     if (_inflightFetches.get(key) === promise) _inflightFetches.delete(key);
   };
   promise.then(forget, forget);
-
+  _scheduleDequeue();
   return promise;
 }
-
-// Bound untrusted README responses before decoding or rendering them. The
-// queue retains cancellation, rate limiting and selected API transport.
 async function readLimitedTextResponse(response, limit = 1024 * 1024) {
   const contentType = response.headers.get("content-type") || "";
   if (/text\/html/i.test(contentType)) throw new Error("Unexpected HTML response instead of Markdown");
   const advertised = Number(response.headers.get("content-length"));
-  if (Number.isFinite(advertised) && advertised > limit) {
-    throw new Error("README exceeds the 1 MiB display limit");
-  }
+  if (Number.isFinite(advertised) && advertised > limit) throw new RangeError("README exceeds the 1 MiB display limit");
   if (!response.body || !response.body.getReader) {
     const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > limit) throw new Error("README exceeds the 1 MiB display limit");
+    if (bytes.byteLength > limit) throw new RangeError("README exceeds the 1 MiB display limit");
     return new TextDecoder().decode(bytes);
   }
   const reader = response.body.getReader();
@@ -1672,147 +1699,149 @@ async function readLimitedTextResponse(response, limit = 1024 * 1024) {
       const next = await reader.read();
       if (next.done) break;
       size += next.value.byteLength;
-      if (size > limit) throw new Error("README exceeds the 1 MiB display limit");
+      if (size > limit) throw new RangeError("README exceeds the 1 MiB display limit");
       value += decoder.decode(next.value, { stream: true });
     }
     return value + decoder.decode();
   } catch (error) {
     await reader.cancel().catch(() => {});
     throw error;
-  } finally {
-    reader.releaseLock();
-  }
+  } finally { reader.releaseLock(); }
 }
-
+async function readLimitedJsonResponse(response, limit) {
+  if (/text\/html/i.test(response.headers.get("content-type") || "")) throw new SyntaxError("Unexpected HTML response instead of JSON metadata");
+  const advertised = Number(response.headers.get("content-length"));
+  if (Number.isFinite(advertised) && advertised > limit) throw new RangeError("Metadata response exceeds the byte limit");
+  if (!response.body || !response.body.getReader) {
+    const text = await response.text();
+    if (new TextEncoder().encode(text).length > limit) throw new RangeError("Metadata response exceeds the byte limit");
+    return text;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0, value = "";
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > limit) throw new RangeError("Metadata response exceeds the byte limit");
+      value += decoder.decode(part.value, { stream: true });
+    }
+    return value + decoder.decode();
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally { reader.releaseLock(); }
+}
 function _scheduleDequeue() {
   if (_dequeueScheduled) return;
   _dequeueScheduled = true;
   setTimeout(_dequeueNext, 0);
 }
-
-// Dequeues the next work item from the queue and dispatches it. Gated by in-flight count
-// and time window. When in-flight is maxed, relies on completion callbacks to re-enter —
-// no polling timeout needed since every path through _dispatchFetchWithRetry calls back.
 function _dequeueNext() {
-  if (_workQueue.length === 0) { _dequeueScheduled = false; return; }
-  if (_inflightCount >= CONFIG.INFLIGHT_MAX) return; // completions will re-enter
-
-  const now = Date.now();
-  const cutoff = now - CONFIG.RATE_WINDOW;
-  while (_apiTimestampHead < _apiTimestamps.length && _apiTimestamps[_apiTimestampHead] < cutoff) {
-    _apiTimestampHead++;
+  while (_workQueue.length && (_workQueue[0].cancelled || isStale(_workQueue[0].generation))) {
+    const old = _workQueue.shift();
+    old.reject(old.cancelled ? queueAbortError() : new Error("stale generation"));
   }
+  if (_workQueue.length === 0) { _dequeueScheduled = false; return; }
+  if (_inflightCount >= CONFIG.INFLIGHT_MAX) return;
+  const now = Date.now(), cutoff = now - CONFIG.RATE_WINDOW;
+  while (_apiTimestampHead < _apiTimestamps.length && _apiTimestamps[_apiTimestampHead] < cutoff) _apiTimestampHead++;
   if (_apiTimestampHead > 100) {
     _apiTimestamps.splice(0, _apiTimestampHead);
     _apiTimestampHead = 0;
   }
-  const inWindowCount = _apiTimestamps.length - _apiTimestampHead;
-  if (inWindowCount >= CONFIG.RATE_LIMIT) {
-    const wait = _apiTimestamps[_apiTimestampHead] + CONFIG.RATE_WINDOW - now + 10;
-    setTimeout(_dequeueNext, Math.max(wait, 1));
+  if (_apiTimestamps.length - _apiTimestampHead >= CONFIG.RATE_LIMIT) {
+    setTimeout(_dequeueNext, Math.max(_apiTimestamps[_apiTimestampHead] + CONFIG.RATE_WINDOW - now + 10, 1));
     return;
   }
-
-  // Both gates pass — pop and dispatch.
   const item = _workQueue.shift();
   if (!item) { _dequeueScheduled = false; return; }
   _apiTimestamps.push(Date.now());
   _inflightCount++;
-
-  _dispatchFetchWithRetry(item, item.generation ?? _fetchGeneration, item.retries || 0);
+  _dispatchFetchWithRetry(item, item.generation, item.retries);
 }
-
-// Executes the HTTP fetch with retry logic. On success/failure resolves/rejects the
-// work item's deferred promise and triggers next dequeue. On retriable error releases
-// its in-flight slot, waits backoff delay, then re-enqueues at tail to compete fairly.
-function _dispatchFetchWithRetry(item, gen, retries) {
-  if (isStale(gen)) { bailQueueItem(item, () => { _inflightCount--; _dequeueNext(); }); return; }
+async function _dispatchFetchWithRetry(item, gen, retries) {
+  if (isStale(gen) || item.cancelled) {
+    item.reject(item.cancelled ? queueAbortError() : new Error("stale generation"));
+    _inflightCount--;
+    _dequeueNext();
+    return;
+  }
   const controller = new AbortController();
-  _inflightControllers.set(item.url, controller);
+  _inflightControllers.set(item.key, controller);
   const timer = setTimeout(() => controller.abort(), item.responseType === "text" ? 15000 : CONFIG.FETCH_TIMEOUT);
   const maxRetries = item.responseType === "text" ? 0 : CONFIG.MAX_RETRIES;
-
-  fetch(item.url, { signal: controller.signal })
-    .then(async res => {
-      clearTimeout(timer);
-      _inflightControllers.delete(item.url);
-      if (isStale(gen)) { bailQueueItem(item, () => { _inflightCount--; _dequeueNext(); }); return; }
-      if (res.ok) {
-        _consecutive429s = 0;
-        updateRateLimitUI(false);
-        const text = item.responseType === "text" ?
-          await readLimitedTextResponse(res) : await res.text();
-        _totalBytesReceived += new TextEncoder().encode(text).length;
-        incApiCalls(1);
-        let data;
-        try { data = item.responseType === 'text' ? text : JSON.parse(text); } catch (e) {
-          _inflightCount--;
-          item.reject(new Error("Invalid JSON response"));
-          _dequeueNext();
-          return;
-
-        }
-        if (item.responseType === 'leaderboard') data = { data, revision: res.headers.get('X-Revision') };
-        if (isStale(gen)) { bailQueueItem(item, () => { _inflightCount--; _dequeueNext(); }); return; }
-        _inflightCount--;
-        item.resolve(data);
-        _dequeueNext();
-      } else if ((res.status === 429 || res.status >= 500) && retries < maxRetries) {
-        const nextRetry = retries + 1;
-        let delay;
-        if (res.status === 429) {
-          _consecutive429s++;
-          updateRateLimitUI(_consecutive429s >= 3);
-          const ra = res.headers.get('Retry-After');
-          const raN = parseInt(ra, 10);
-          delay = (ra && !isNaN(raN)) ? raN * 1000 : Math.min(1000 * Math.pow(2, retries), 30000);
-        } else {
-          _consecutive429s = 0;
-          updateRateLimitUI(false);
-          delay = Math.min(1000 * Math.pow(2, retries), 30000);
-        }
-        console.warn(`API ${res.status} for ${item.url}, retry ${nextRetry}/${CONFIG.MAX_RETRIES} in ${delay}ms`);
-        _inflightCount--;
-        item.retries = nextRetry;
-        setTimeout(() => {
-          if (isStale(gen)) { item.reject(new Error('stale generation')); return; }
-          _workQueue.push(item);
-          _scheduleDequeue();
-        }, delay);
-        _dequeueNext();
+  let retryDelay = null;
+  try {
+    const res = await fetch(item.url, { signal: controller.signal, credentials: "omit" });
+    if (isStale(gen)) throw new Error("stale generation");
+    if (item.cancelled) throw queueAbortError();
+    if (!res.ok) {
+      const error = new Error("HTTP " + res.status);
+      error.httpStatus = res.status;
+      const after = res.headers.get("Retry-After");
+      if (after && /^\d+$/.test(after)) error.retryAfterMs = Math.min(Number(after) * 1000, 30000);
+      throw error;
+    }
+    _consecutive429s = 0;
+    updateRateLimitUI(false);
+    const text = item.responseType === "text" ? await readLimitedTextResponse(res) : await readLimitedJsonResponse(res, item.maxBytes);
+    if (isStale(gen)) throw new Error("stale generation");
+    if (item.cancelled) throw queueAbortError();
+    _totalBytesReceived += new TextEncoder().encode(text).length;
+    let data;
+    try { data = item.responseType === "text" ? text : JSON.parse(text); }
+    catch { throw new SyntaxError("Invalid JSON response"); }
+    if (item.responseType === "leaderboard") data = { data, revision: res.headers.get("X-Revision") };
+    if (item.responseType === "research") data = { data, link: res.headers.get("Link"),
+      paginationVisible: res.headers.get("X-Deeplined-Pagination") === "complete",
+      revisionHeader: res.headers.get("X-Repo-Commit") };
+    incApiCalls(1);
+    item.resolve(data);
+  } catch (error) {
+    if (isStale(gen) || item.cancelled) {
+      item.reject(item.cancelled ? queueAbortError() : new Error("stale generation"));
+    } else {
+      const retryable = !(error instanceof RangeError || error instanceof SyntaxError) &&
+        (!error.httpStatus || error.httpStatus === 429 || error.httpStatus >= 500);
+      if (error.httpStatus === 429) {
+        _consecutive429s++;
+        updateRateLimitUI(_consecutive429s >= 3);
       } else {
         _consecutive429s = 0;
         updateRateLimitUI(false);
-        incApiCalls(1);
-        _inflightCount--;
-        item.reject(new Error(`HTTP ${res.status}`));
-        _dequeueNext();
       }
-    })
-    .catch(err => {
-      clearTimeout(timer);
-      _inflightControllers.delete(item.url);
-      if (isStale(gen)) { bailQueueItem(item, () => { _inflightCount--; _dequeueNext(); }); return; }
-      _consecutive429s = 0;
-      updateRateLimitUI(false);
-      if (retries < maxRetries) {
-        const delay = Math.min(1000 * Math.pow(2, retries), 30000);
-        console.warn(`Network error for ${item.url}, retry ${retries + 1}/${CONFIG.MAX_RETRIES} in ${delay}ms`);
-        _inflightCount--;
+      if (retryable && retries < maxRetries) {
         item.retries = retries + 1;
-        setTimeout(() => {
-          if (isStale(gen)) { item.reject(new Error('stale generation')); return; }
-          _workQueue.push(item);
-          _scheduleDequeue();
-        }, delay);
-        _dequeueNext();
+        retryDelay = error.retryAfterMs ?? Math.min(1000 * Math.pow(2, retries), 30000);
       } else {
-        _inflightCount--;
-        item.reject(err);
-        _dequeueNext();
+        incApiCalls(1);
+        item.reject(error);
       }
-    });
+    }
+  } finally {
+    clearTimeout(timer);
+    if (_inflightControllers.get(item.key) === controller) _inflightControllers.delete(item.key);
+    _inflightCount--;
+    if (retryDelay !== null) {
+      item.retryTimer = setTimeout(() => {
+        _backoffItems.delete(item.key);
+        item.retryTimer = null;
+        if (item.cancelled || isStale(gen)) {
+          item.reject(item.cancelled ? queueAbortError() : new Error("stale generation"));
+          return;
+        }
+        _workQueue.push(item);
+        _scheduleDequeue();
+      }, retryDelay);
+      _backoffItems.set(item.key, item);
+    }
+    _dequeueNext();
+  }
 }
+// END GENERATED QUEUED TRANSPORT
 
 function setTheme(theme, persist = true) {
   const selected = ['dark', 'light', 'midnight', 'forest'].includes(theme) ? theme : 'dark';
