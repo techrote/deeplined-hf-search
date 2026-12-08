@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Single-file, zero-dependency HTML/JS app that explores HuggingFace base models in a 4-level hierarchy (Author → Base Model → Quant Author → Quant). All logic lives in `streamlined-hf-model-search.html`.
+Single-file, zero-dependency HTML/JS app that explores HuggingFace base models in a 4-level hierarchy (Author → Base Model → Quant Author → Quant). The standalone delivery lives in `streamlined-hf-model-search.html`; research modules in `src/` are deterministically embedded by `scripts/build-workstation.cjs`.
 
 ## Editing AGENTS.md
 
@@ -138,3 +138,16 @@ node tests/default_model_debug_pull.js <author/model-name> [pipeline-tag]
 - **Generation guards**: Use `isStale(gen)` instead of inline `gen !== _fetchGeneration`. All call sites use this helper — don't introduce bare comparisons.
 - **Popup wiring**: Always use `makePopupTrigger(suffix, label, makeContent)` for hidden-models popup triggers. It centralizes ID sanitization (`/` → `__`) and returns `.wire()` for post-innerHTML setup. Never construct `<button id="fp-trigger-...">` inline.
 - **Tree-only source of truth**: Do not reintroduce `_modelDb`/rebuild-based architecture. All reads/writes should use tree helpers and incremental upsert paths.
+
+
+## Model intelligence workstation
+
+Keep the single-file, zero-dependency delivery. Edit research modules under `src/` and run `node scripts/build-workstation.cjs`; do not hand-edit generated blocks. `--check` must pass before packaging or review. The evaluator package must be built from committed source and carry its exact commit and source digest.
+
+Treat model metadata, notes, fixtures and imports as untrusted data. Render them with safe DOM operations. Preserve unknown values as null, provenance and revision scope, alternative weight groups, and explicit synthetic-fixture markers. Do not infer whole-model parameter totals from names, packed tensor counts, active expert counts or adapter parameters.
+
+Metadata acquisition stays on the shared limiter and uses qualified full-SHA revisions for related sources. Preserve scoped cancellation, byte/page/file caps, same-route pagination and generation guards. An incomplete response must never become a complete manifest.
+
+Keep memory budget status separate from runtime compatibility. Report actual per-device capacities, assumptions and missing geometry; do not estimate throughput or claim execution from a capacity calculation. Keep benchmark contexts distinct, conflicting values unresolved and evaluated revisions explicit. Never use fixtures as live sources or imported claims as acquisition-qualified downloads.
+
+Focused checks are `tests/intelligence-test.cjs`, `tests/deployment-test.cjs`, `tests/acquisition-test.cjs`, `tests/queued-transport-test.cjs`, and `tests/research-workspace-test.cjs`. The browser workflow tests the packaged standalone evaluator. Preserve the existing tree, search, inspector, Markdown and streaming checks.

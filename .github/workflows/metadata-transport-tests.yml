@@ -9,13 +9,76 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: model-research-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   node-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test tests/*-test.cjs tests/gateway-test.mjs
+      - run: node scripts/build-workstation.cjs --check
+      - run: node --test --test-concurrency=1 tests/*-test.cjs tests/gateway-test.mjs
       - run: node tests/phase5-test.js
+      - run: node scripts/package-evaluator.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deeplined-workstation-002-${{ github.event.pull_request.head.sha || github.sha }}
+          path: dist/deeplined-workstation-002
+          if-no-files-found: error
+          retention-days: 30
+
+  browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --prefix .ci-browser --no-save --package-lock=false --ignore-scripts playwright@1.65.2
+      - run: node .ci-browser/node_modules/playwright/cli.js install --with-deps ${{ matrix.browser }}
+      - run: node scripts/package-evaluator.cjs
+      - run: node tests/browser-workstation.cjs
+        env:
+          NODE_PATH: ${{ github.workspace }}/.ci-browser/node_modules
+          BROWSER: ${{ matrix.browser }}
+          APP_HTML: dist/deeplined-workstation-002/index.html
+          EXPECTED_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_SCREENSHOT_PREVIEW: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence-${{ matrix.browser }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/browser
+          retention-days: 30
+
+  live-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/live-metadata-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-metadata-evidence-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/live-metadata
+          retention-days: 30

@@ -1,0 +1,402 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const R = require('../src/research-workspace.js');
+
+const SHA_A = 'a'.repeat(40), SHA_B = 'b'.repeat(40);
+function report(id = 'research/Orchid-7B', revision = SHA_A, extra = {}) {
+  return {
+    schemaVersion: 1, id, revision, pinned: true, acquiredAt: '2026-12-08T00:00:00Z',
+    architecture: { name: 'Illustrative decoder', modelType: 'llama', attentionType: 'GQA', numLayers: 32, hiddenSize: 4096, attentionHeads: 32, kvHeads: 8, headDim: 128 },
+    parameters: { total: 7000000000, active: null }, context: { maxTokens: 8192 },
+    tokenizer: { className: 'IllustrativeTokenizer', chatTemplatePresent: true },
+    quantization: { method: 'gguf', families: ['gguf'] },
+    files: { entries: [
+      { path: 'orchid-Q4_K_M.gguf', size: 4200000000, weight: true },
+      { path: 'orchid-Q8_0.gguf', size: 7600000000, weight: true },
+      { path: 'config.json', size: 1024, weight: false },
+      { path: 'tokenizer_config.json', size: null, weight: false },
+      { path: 'notes/not automatically selected.md', size: 300, weight: false }
+    ], variants: [
+      { id: 'q4', label: 'Illustrative Q4_K_M', format: 'gguf', quantization: 'Q4_K_M', files: ['orchid-Q4_K_M.gguf'], bytes: 4200000000, complete: true, role: 'model' },
+      { id: 'q8', label: 'Illustrative Q8_0', format: 'gguf', quantization: 'Q8_0', files: ['orchid-Q8_0.gguf'], bytes: 7600000000, complete: true, role: 'model' }
+    ], manifestComplete: true },
+    lineage: { parents: [] }, evidence: [], warnings: [],
+    completeness: { known: 8, total: 10, percent: 80, missing: ['tokenizer.modelMaxLength'], conflicting: [], unverified: [] },
+    license: 'apache-2.0', benchmarks: [], ...extra
+  };
+}
+function score(value, overrides = {}) {
+  const context = { format: 'model-index', dataset: { name: 'Synthetic test task', split: 'test', revision: SHA_A }, task: { type: 'text-generation' }, metric: { type: 'accuracy' }, source: { name: 'Test-only evidence' }, ...overrides };
+  return { key: 'key-is-not-authoritative', label: 'Synthetic test metric', value, context: JSON.stringify(context), sourceURL: 'https://example.test/source' };
+}
+function record(extra = {}, options = {}) { return R.createRecord(report(undefined, undefined, extra), options); }
+
+test('snapshot identity preserves model case and independent revisions', () => {
+  assert.notEqual(R.snapshotKey(report('research/Orchid')), R.snapshotKey(report('research/orchid')));
+  assert.notEqual(R.snapshotKey(report(undefined, SHA_A)), R.snapshotKey(report(undefined, SHA_B)));
+  assert.equal(R.snapshotKey(report(undefined, null)), 'research/Orchid-7B@unresolved');
+});
+test('report validation refuses unsafe IDs, schemas and revision strings', () => {
+  for (const id of ['owner', '../x', 'a/b/c', 'a/<script>', 'a/b?x=1', ' a/b', 'a\\b']) assert.throws(() => R.normalizeReport(report(id)));
+  assert.throws(() => R.normalizeReport(report(undefined, 'refs/heads/evil')));
+  assert.throws(() => R.normalizeReport(report(undefined, undefined, { schemaVersion: 9 })));
+  assert.equal(R.normalizeReport(report(undefined, 'main')).pinned, false);
+  assert.equal(R.normalizeReport(report(undefined, null)).pinned, false);
+});
+test('normalization does not mutate supplied evidence', () => {
+  const input = report(), copy = JSON.stringify(input), out = R.normalizeReport(input);
+  out.parameters.total = 1;
+  assert.equal(JSON.stringify(input), copy);
+});
+test('unavailable numerical evidence remains null rather than zero', () => {
+  const rows = R.summaryRows([record({ parameters: { total: null, active: null }, context: { maxTokens: null } })]);
+  assert.equal(rows[0].totalParameters, null);
+  assert.equal(rows[0].declaredContext, null);
+  assert.equal(rows[0].estimatedTotalGiB, null);
+});
+test('non-finite values, unsafe prototype keys and excessive depth are rejected', () => {
+  assert.throws(() => R.cloneSafe({ x: Infinity }));
+  assert.throws(() => R.cloneSafe(JSON.parse('{"__proto__":{"polluted":true}}')));
+  assert.throws(() => R.cloneSafe(JSON.parse('{"safe":{"constructor":{"prototype":{"polluted":true}}}}')));
+  let deep = {}; for (let i = 0; i < 30; i++) deep = { next: deep };
+  assert.throws(() => R.cloneSafe(deep));
+  assert.equal({}.polluted, undefined);
+});
+test('tags, notes and exact snapshot refresh preserve local research', () => {
+  const state = R.initialState(), original = record({}, { notes: 'Retain this hypothesis', tags: ' local , local, npc', selectedVariantId: 'q4' });
+  R.upsertRecord(state, original);
+  const updated = R.upsertRecord(state, record({ warnings: ['new evidence'] }));
+  assert.equal(R.findCollection(state).entries.length, 1);
+  assert.equal(updated.notes, 'Retain this hypothesis');
+  assert.deepEqual(updated.tags, ['local', 'npc']);
+  assert.equal(updated.selectedVariantId, 'q4');
+  assert.deepEqual(updated.report.warnings, ['new evidence']);
+});
+test('workspace round trip retains selection and prunes missing selected snapshots', () => {
+  const state = R.initialState(), entry = record(); R.upsertRecord(state, entry);
+  state.activeKey = entry.key; state.selectedKeys = [entry.key, 'missing', entry.key];
+  const restored = R.validateWorkspace(JSON.parse(JSON.stringify(state)));
+  assert.deepEqual(restored.selectedKeys, [entry.key]);
+  assert.equal(restored.activeKey, entry.key);
+});
+test('workspace validation rejects duplicate snapshots and duplicate collection IDs', () => {
+  const state = R.initialState(), entry = record(); R.findCollection(state).entries = [entry, entry];
+  assert.throws(() => R.validateWorkspace(state), /duplicate/i);
+  const state2 = R.initialState(); state2.collections.push({ ...state2.collections[0] });
+  assert.throws(() => R.validateWorkspace(state2), /duplicated/i);
+});
+test('collection bounds reject excess records without removing retained work', () => {
+  const state = R.initialState();
+  for (let i = 0; i < R.LIMITS.snapshots; i++) R.upsertRecord(state, R.createRecord(report('research/m' + i)));
+  assert.throws(() => R.upsertRecord(state, R.createRecord(report('research/overflow'))), /limit/);
+  assert.equal(R.findCollection(state).entries.length, R.LIMITS.snapshots);
+});
+test('storage quota failures retain session state and expose export recovery', () => {
+  const adapter = R.storageAdapter({ getItem: () => null, setItem: () => { throw new Error('Quota exceeded'); } });
+  const loaded = adapter.load(), entry = record(); R.upsertRecord(loaded.state, entry);
+  const saved = adapter.save(loaded.state);
+  assert.equal(saved.persistent, false); assert.match(saved.message, /export/i);
+  assert.equal(R.findCollection(loaded.state).entries.length, 1);
+});
+test('unreadable storage remains protected from automatic overwrite', () => {
+  let writes = 0;
+  const adapter = R.storageAdapter({ getItem: () => '{bad json', setItem: () => writes++ });
+  const loaded = adapter.load();
+  assert.equal(loaded.persistent, false);
+  adapter.save(loaded.state); assert.equal(writes, 0);
+});
+test('storage unavailable supports a complete session state', () => {
+  const adapter = R.storageAdapter(null), loaded = adapter.load();
+  assert.equal(loaded.state.collections.length, 1);
+  assert.equal(loaded.persistent, false);
+  assert.equal(adapter.save(loaded.state).persistent, false);
+});
+test('local filters combine terms, exclusions, tags and architecture', () => {
+  const a = record({}, { notes: 'NPC planning', tags: ['shortlist'] });
+  const b = R.createRecord(report('other/Experimental', SHA_B, { architecture: { modelType: 'mamba' } }), { notes: 'experimental NPC' });
+  assert.deepEqual(R.filterRecords([a, b], { query: 'npc -experimental' }).map(x => x.key), [a.key]);
+  assert.equal(R.filterRecords([a, b], { tag: 'shortlist', architecture: 'llama', format: 'gguf', license: 'apache' }).length, 1);
+  assert.equal(R.filterRecords([a], { query: '"npc planning"' }).length, 1);
+});
+test('missing parameter counts do not satisfy numeric filters', () => {
+  const a = record(), missing = R.createRecord(report('other/Unknown', SHA_A, { parameters: { total: null } }));
+  assert.deepEqual(R.filterRecords([a, missing], { maxParams: 8000000000 }).map(x => x.key), [a.key]);
+  assert.equal(R.filterRecords([a], { minParams: 8000000000 }).length, 0);
+});
+test('evidence and source filters distinguish missing, conflicting and fixtures', () => {
+  const a = record(), fixture = record({ sourceKind: 'fixture', pinned: false }), conflict = R.createRecord(report('other/Conflict', SHA_A, { completeness: { percent: 40, missing: [], conflicting: ['parameters.total'] } }));
+  assert.equal(R.filterRecords([a, conflict], { evidence: 'conflicting' }).length, 1);
+  assert.equal(R.filterRecords([a, conflict], { evidence: 'missing' }).length, 1);
+  assert.equal(R.filterRecords([a, fixture], { sourceKind: 'fixture' }).length, 1);
+});
+test('benchmark zero is retained and acquisition SHA is not an evaluated SHA', () => {
+  const a = record({ benchmarks: [score(0)] }), group = R.benchmarkContexts([a])[0];
+  assert.equal(group.models[a.key].value, 0);
+  assert.equal(group.models[a.key].revisionStatus, 'unreported');
+  assert.ok(group.missingContext.includes('evaluation precision'));
+  assert.ok(group.missingContext.includes('harness/version'));
+});
+test('benchmark conflicts cannot become best-of rankings', () => {
+  const a = record({ benchmarks: [score(0.5), score(0.6)] }), group = R.benchmarkContexts([a])[0];
+  assert.equal(group.models[a.key].value, null);
+  assert.equal(group.models[a.key].status, 'conflicting');
+  assert.deepEqual(group.models[a.key].values, [0.5, 0.6]);
+});
+test('different dataset, task, scale, source and precision remain distinct contexts', () => {
+  const scores = [score(1), score(2, { dataset: { name: 'Synthetic test task', split: 'validation', revision: SHA_A } }), score(3, { task: { type: 'classification' } }), score(4, { scale: 'percent' }), score(5, { source: { name: 'Different harness' } }), score(6, { precision: 'bf16' })];
+  assert.equal(R.benchmarkContexts([record({ benchmarks: scores })]).length, 6);
+});
+test('untrusted duplicate keys do not merge differing evaluation contexts', () => {
+  const a = score(0.4), b = score(0.7, { dataset: { name: 'Other task' } });
+  a.key = b.key = 'claimed-identical';
+  assert.equal(R.benchmarkContexts([record({ benchmarks: [a, b] })]).length, 2);
+});
+test('exact-context matching never inherits a base model score', () => {
+  const a = record({ benchmarks: [score(0.4)] });
+  const b = R.createRecord(report('other/Orchid-Q4', SHA_B, { lineage: { parents: [{ id: a.report.id }] }, benchmarks: [] }));
+  const group = R.benchmarkContexts([a, b])[0];
+  assert.equal(group.models[b.key], undefined);
+});
+test('historical leaderboard evaluated revisions remain visible', () => {
+  const make = (id, revision, value) => ({ label: 'Synthetic historical unit test', value, sourceURL: 'https://example.test', context: JSON.stringify({ source: 'open-llm-leaderboard/contents', version: 'Open LLM Leaderboard v2', datasetRevision: SHA_A, metric: 'IFEval', precision: 'bfloat16', weightType: 'Original', chatTemplate: true, scale: 'normalized', model: id, evaluatedModelRevision: revision, evaluation: 'run', submitted: '2025-01-01', historical: true }) });
+  const a = record({ benchmarks: [make('research/Orchid-7B', SHA_B, 1)] });
+  const b = R.createRecord(report('other/Model', SHA_B, { benchmarks: [make('other/Model', SHA_B, 2)] }));
+  const groups = R.benchmarkContexts([a, b]);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].models[a.key].revisionStatus, 'different-or-mixed');
+  assert.equal(groups[0].models[b.key].revisionStatus, 'matches');
+});
+test('malformed benchmark descriptors remain unavailable', () => {
+  const a = record({ benchmarks: [{ label: 'malformed', value: 1, context: 'not json' }, { label: 'vague', value: 2, context: '{}' }, { label: 'bad', value: '99', context: '{}' }] });
+  assert.equal(R.benchmarkContexts([a]).length, 0);
+});
+test('download plan chooses one alternative instead of summing the repository', () => {
+  const plan = R.createDownloadPlan(record(), 'q4');
+  assert.equal(plan.files.length, 3);
+  assert.equal(plan.totalKnownBytes, 4200001024);
+  assert.equal(plan.unknownSizeFiles, 1);
+  assert.ok(plan.files.every(file => !file.path.includes('Q8')));
+  assert.ok(plan.files.every(file => file.url.includes('/resolve/' + SHA_A + '/')));
+});
+test('synthetic fixture plans never provide actionable URLs', () => {
+  const plan = R.createDownloadPlan(record({ sourceKind: 'fixture', pinned: true }), 'q4');
+  assert.equal(plan.actionable, false);
+  assert.ok(plan.files.every(file => file.url === null));
+  assert.ok(plan.warnings.some(x => /synthetic/i.test(x)));
+});
+test('mutable and unresolved revisions cannot produce pinned plans', () => {
+  for (const revision of [null, 'main']) {
+    const plan = R.createDownloadPlan(R.createRecord(report(undefined, revision)), 'q4');
+    assert.equal(plan.actionable, false);
+    assert.ok(plan.files.every(file => file.url === null));
+  }
+});
+test('paths are safely encoded and traversal paths are rejected', () => {
+  for (const path of ['../model', 'a/../b', '/root', 'a//b', 'a\\b', 'a/\u0000x']) assert.equal(R.validPath(path), false);
+  const url = R.pinnedFileURL(report(), 'weights/part #1?.gguf');
+  assert.ok(url.includes('part%20%231%3F.gguf'));
+  assert.equal(R.pinnedFileURL(report(), '../escape'), null);
+  assert.equal(R.pinnedFileURL(report(undefined, 'main'), 'model.gguf'), null);
+});
+test('manifest filters reject hostile paths without creating link targets', () => {
+  const input = report(); input.files.entries.push({ path: '../secret', size: 1 }, { path: 'a\\b', size: 1 });
+  const out = R.normalizeReport(input);
+  assert.ok(out.files.entries.every(file => R.validPath(file.path)));
+  assert.equal(out.files.entries.length, 5);
+});
+test('download completeness warnings preserve adverse evidence', () => {
+  const input = report(); input.files.manifestComplete = false; input.files.variants[0].complete = false; input.files.variants[0].role = 'adapter';
+  const plan = R.createDownloadPlan(R.createRecord(input, { imported: true }), 'q4');
+  assert.equal(plan.manifestComplete, false); assert.equal(plan.variantComplete, false);
+  assert.ok(plan.warnings.some(x => /additional base/i.test(x)));
+  assert.ok(plan.warnings.some(x => /Imported/i.test(x)));
+});
+test('CSV neutralizes spreadsheet formula prefixes including whitespace', () => {
+  for (const text of ['=HYPERLINK("https://x")', '+cmd', '-1+2', '@SUM(A1)', ' \t=1', '\tplain', '\n=1']) assert.ok(R.csvCell(text).startsWith('"\''));
+  assert.equal(R.csvCell('a"b'), '"a""b"');
+  assert.equal(R.csvCell(0), '"0"');
+});
+test('Markdown output escapes untrusted HTML, table and link syntax', () => {
+  const entry = record({}, { notes: '<img src=x onerror=alert(1)> | [click](javascript:bad)\n# pretend heading' });
+  const dossier = R.buildDossier([entry], { title: '<script>alert(1)</script>' }), md = R.exportMarkdown(dossier);
+  assert.ok(!md.includes('<img')); assert.ok(!md.includes('<script>'));
+  assert.ok(md.includes('&lt;img')); assert.ok(md.includes('\\|')); assert.ok(md.includes('\\[click\\]'));
+  assert.ok(md.includes('No comparable structured benchmark contexts'));
+});
+test('dossiers preserve source identity, hardware inputs, notes and nulls', () => {
+  const entry = record({}, { notes: 'Trial needed', tags: ['local'], selectedVariantId: 'q4' });
+  const dossier = R.buildDossier([entry], { build: { sourceCommit: SHA_A, sourceDigest: 'digest' }, hardware: { systemRamGiB: 32 }, options: { contextTokens: 8192 } });
+  assert.equal(dossier.snapshots[0].report.revision, SHA_A);
+  assert.equal(dossier.snapshots[0].selectedVariantId, 'q4');
+  assert.equal(dossier.snapshots[0].notes, 'Trial needed');
+  assert.equal(dossier.build.sourceCommit, SHA_A);
+  assert.equal(dossier.options.contextTokens, 8192);
+  assert.ok(R.exportCSV(dossier).includes('Trial needed'));
+});
+test('dossier import creates an explicitly unverified new collection', () => {
+  const dossier = R.buildDossier([record({}, { tags: ['shortlist'], notes: 'notes' })], { title: 'Review these' });
+  const imported = R.parseImport(JSON.stringify(dossier));
+  assert.equal(imported.collections[0].title, 'Review these');
+  assert.equal(imported.collections[0].entries[0].sourceKind, 'imported');
+  assert.equal(imported.collections[0].entries[0].imported, true);
+  assert.deepEqual(imported.collections[0].entries[0].tags, ['shortlist']);
+});
+test('fixture identity survives export and import without becoming acquired data', () => {
+  const dossier = R.buildDossier([record({ sourceKind: 'fixture', pinned: false })]);
+  const entry = R.parseImport(JSON.stringify(dossier)).collections[0].entries[0];
+  assert.equal(entry.sourceKind, 'fixture'); assert.equal(entry.imported, true);
+  assert.equal(R.createDownloadPlan(entry, 'q4').actionable, false);
+});
+test('imports reject unsupported schemas, duplicate snapshots and oversized payloads', () => {
+  assert.throws(() => R.parseImport('{bad'));
+  assert.throws(() => R.parseImport('{"schemaVersion":2}'));
+  const dossier = R.buildDossier([record()]); dossier.snapshots.push(dossier.snapshots[0]);
+  assert.throws(() => R.parseImport(JSON.stringify(dossier)), /duplicate/);
+  assert.throws(() => R.parseImport(' '.repeat(R.LIMITS.importBytes + 1)), /4 MiB/);
+});
+test('prototype-polluting imports cannot modify the host object prototype', () => {
+  assert.throws(() => R.parseImport('{"schemaVersion":1,"kind":"deeplined-research-dossier","__proto__":{"owned":true},"snapshots":[]}'));
+  assert.equal({}.owned, undefined);
+});
+test('backup import marks restored claims unverified and keeps fixtures distinguished', () => {
+  const state = R.initialState();
+  R.upsertRecord(state, record());
+  R.upsertRecord(state, R.createRecord(report('fixture/Model', SHA_B, { sourceKind: 'fixture' })));
+  const imported = R.parseImport(JSON.stringify(state));
+  assert.equal(imported.collections[0].entries.find(x => x.report.id === 'research/Orchid-7B').sourceKind, 'imported');
+  assert.equal(imported.collections[0].entries.find(x => x.report.id === 'fixture/Model').sourceKind, 'fixture');
+});
+
+test('SHA casing is normalized without making repository IDs case-insensitive', () => {
+  const a = R.createRecord(report('research/Model', SHA_A.toUpperCase()));
+  const b = R.createRecord(report('research/Model', SHA_A));
+  assert.equal(a.report.revision, SHA_A);
+  assert.equal(a.key, b.key);
+  assert.notEqual(a.key, R.createRecord(report('research/model', SHA_A)).key);
+});
+test('revision observations compare only exact repository IDs and preserve partial-manifest caveats', () => {
+  const a = record(), b = R.createRecord(report(undefined, SHA_B, { context: { maxTokens: 16384 } }));
+  b.report.files.manifestComplete = false;
+  const unrelated = R.createRecord(report('research/orchid-7B', SHA_B));
+  const calls = [];
+  const changes = R.observedRevisionChanges([a, unrelated, b], (before, after) => {
+    calls.push([before.id, after.id]);
+    return { fromRevision: before.revision, toRevision: after.revision, ancestryVerified: false, changes: [{ field: 'context.maxTokens', before: before.context.maxTokens, after: after.context.maxTokens }], files: { added: [], removed: [], resized: [], contentChanged: [] } };
+  });
+  assert.equal(changes.length, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(changes[0].manifestsComplete, false);
+  assert.equal(changes[0].comparison.ancestryVerified, false);
+  assert.equal(changes[0].comparison.changes[0].after, 16384);
+  const dossier = R.buildDossier([a, b], { revisionComparisons: changes });
+  assert.equal(dossier.revisionComparisons.length, 1);
+  assert.match(R.exportMarkdown(dossier), /Observed revision changes/);
+});
+test('variant normalization cannot shrink a large manifest into a fabricated tiny aggregate', () => {
+  const input = report();
+  input.files.entries = [{ path: 'model.gguf', size: 16000000000 }];
+  input.files.variants = [{ id: 'quant', role: 'model', format: 'gguf', bits: 4, files: ['model.gguf', '../missing.gguf'], bytes: 1, knownBytes: 1, complete: true }];
+  const entry = R.createRecord(input, { imported: true });
+  assert.equal(entry.report.files.variants[0].bytes, null);
+  assert.equal(entry.report.files.variants[0].knownBytes, 16000000000);
+  assert.equal(entry.report.files.variants[0].complete, false);
+  assert.equal(entry.report.files.variants[0].evidenceStatus, 'conflicting');
+  const plan = R.createDownloadPlan(entry, 'quant');
+  assert.equal(plan.totalKnownBytes, 16000000000);
+  assert.equal(plan.variantComplete, false);
+  assert.equal(plan.actionable, false);
+  assert.ok(plan.files.every(file => file.url === null));
+});
+test('duplicate paths with contradictory sizes remain unavailable and invalidate manifest completeness', () => {
+  const input = report();
+  input.files.entries.push({ path: 'orchid-Q4_K_M.gguf', size: 1 });
+  const normalized = R.normalizeReport(input);
+  assert.equal(normalized.files.manifestComplete, false);
+  assert.equal(normalized.files.entries.find(file => file.path === 'orchid-Q4_K_M.gguf').size, null);
+  assert.equal(normalized.files.variants.find(variant => variant.id === 'q4').bytes, null);
+});
+test('imported immutable revision claims require source reacquisition before download', () => {
+  const imported = R.parseImport(JSON.stringify(R.buildDossier([record()]))).collections[0].entries[0];
+  assert.equal(imported.report.pinned, true);
+  assert.equal(imported.pinQualified, false);
+  assert.equal(R.createDownloadPlan(imported, 'q4').actionable, false);
+  assert.equal(R.filterRecords([imported], { pin: 'pinned' }).length, 0);
+  const state = R.initialState(); R.upsertRecord(state, imported); R.upsertRecord(state, record());
+  const refreshed = R.findCollection(state).entries[0];
+  assert.equal(refreshed.pinQualified, true);
+  assert.equal(R.createDownloadPlan(refreshed, 'q4').actionable, true);
+});
+test('backup imports never retain acquisition-qualified pin flags', () => {
+  const state = R.initialState(); R.upsertRecord(state, record());
+  const entry = R.parseImport(JSON.stringify(state)).collections[0].entries[0];
+  assert.equal(entry.pinQualified, false);
+  assert.equal(R.createDownloadPlan(entry, 'q4').actionable, false);
+});
+test('sharded variants include their associated weight index without selecting alternate weights', () => {
+  const input = report();
+  input.files.entries = [
+    { path: 'model-00001-of-00002.safetensors', size: 1000 }, { path: 'model-00002-of-00002.safetensors', size: 2000 },
+    { path: 'model.safetensors.index.json', size: 200 }, { path: 'pytorch_model.bin.index.json', size: 150 },
+    { path: 'pytorch_model.bin', size: 3000 }, { path: 'config.json', size: 100 }
+  ];
+  input.files.variants = [{ id: 'sharded', role: 'model', format: 'safetensors', files: input.files.entries.slice(0, 2).map(file => file.path), bytes: 3000, complete: true }];
+  const plan = R.createDownloadPlan(R.createRecord(input), 'sharded');
+  assert.ok(plan.files.some(file => file.path === 'model.safetensors.index.json'));
+  assert.ok(!plan.files.some(file => file.path === 'pytorch_model.bin.index.json'));
+  assert.ok(!plan.files.some(file => file.path === 'pytorch_model.bin'));
+});
+test('adapter plans retain adapter configuration and additional-base warning', () => {
+  const input = report();
+  input.files.entries = [{ path: 'adapter_model.safetensors', size: 1000 }, { path: 'adapter_config.json', size: 200 }];
+  input.files.variants = [{ id: 'adapter', role: 'adapter', format: 'safetensors', files: ['adapter_model.safetensors'], bytes: 1000, complete: true }];
+  const plan = R.createDownloadPlan(R.createRecord(input), 'adapter');
+  assert.ok(plan.files.some(file => file.path === 'adapter_config.json'));
+  assert.ok(plan.warnings.some(warning => /additional base weights/i.test(warning)));
+});
+test('matching and missing evaluated revision claims stay mixed rather than verified', () => {
+  const make = revision => ({ label: 'Synthetic historical test', value: 1, context: JSON.stringify({ source: 'open-llm-leaderboard/contents', version: 'Open LLM Leaderboard v2', datasetRevision: SHA_A, metric: 'IFEval', precision: 'bfloat16', weightType: 'Original', chatTemplate: true, scale: 'normalized', model: 'research/Orchid-7B', evaluatedModelRevision: revision, evaluation: revision ? 'known' : 'unknown' }) });
+  const entry = record({ benchmarks: [make(SHA_A), make('')] });
+  const group = R.benchmarkContexts([entry])[0];
+  assert.equal(group.models[entry.key].value, 1);
+  assert.equal(group.models[entry.key].revisionStatus, 'different-or-mixed');
+  assert.equal(group.models[entry.key].scores.length, 2);
+});
+test('comparative hardware scenarios preserve model inputs and separate CPU placement', () => {
+  const entry = record({}, { selectedVariantId: 'q4' });
+  const options = { contextTokens: 16384, sequences: 2, gpuOffloadPercent: 75, kvPlacement: 'gpu', multiGpuMode: 'layer-split', gpuSplit: [0.5, 0.5], selectedDeviceIndex: 1 };
+  const profiles = [{ id: 'gpu', gpus: [{ count: 2 }] }, { id: 'cpu', gpus: [] }];
+  const results = R.compareHardwareScenarios(entry, options, profiles, (model, input, hardware) => ({ id: model.id, hardware, options: input, status: 'indeterminate' }));
+  assert.equal(results.length, 2);
+  assert.equal(results[0].options.gpuOffloadPercent, 75);
+  assert.equal(results[0].options.selectedVariantId, 'q4');
+  assert.equal(results[1].options.gpuOffloadPercent, 0);
+  assert.equal(results[1].options.kvPlacement, 'cpu');
+  assert.equal(results[1].options.selectedDeviceIndex, 0);
+  assert.equal(results[1].options.gpuSplit, undefined);
+  assert.equal(results[1].options.contextTokens, 16384);
+  assert.equal(results[1].options.sequences, 2);
+  assert.equal(options.gpuOffloadPercent, 75);
+});
+test('context v2 groups matching settings while retaining distinct evaluated model revisions', () => {
+  const make = (revision, run) => score(0.5, { contextSchemaVersion: 2, evaluatedModelRevision: revision, provenance: { result: { run_id: run } }, evaluationSettings: { result: { precision: 'bf16', num_fewshot: 0, harness: 'explicit-v1', prompt_template: 'plain' } } });
+  const a = record({ benchmarks: [make(SHA_A, 'a')] }), b = R.createRecord(report('other/Model', SHA_B, { benchmarks: [make(SHA_B, 'b')] }));
+  const groups = R.benchmarkContexts([a, b]);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].models[a.key].revisionStatus, 'matches');
+  assert.equal(groups[0].models[b.key].revisionStatus, 'matches');
+  assert.equal(groups[0].models[a.key].scores[0].context.includes('run_id'), true);
+  assert.equal(groups[0].missingContext.length, 0);
+});
+test('context v2 keeps differing settings separate even with matching values and opaque keys', () => {
+  const a = score(1, { contextSchemaVersion: 2, evaluatedModelRevision: SHA_A, evaluationSettings: { result: { precision: 'bf16', num_fewshot: 0 } } });
+  const b = score(1, { contextSchemaVersion: 2, evaluatedModelRevision: SHA_B, evaluationSettings: { result: { precision: 'fp16', num_fewshot: 5 } } });
+  const groups = R.benchmarkContexts([record({ benchmarks: [a, b] })]);
+  assert.equal(groups.length, 2);
+});
+test('conflicting evaluated revision arrays remain uncertain', () => {
+  const a = score(1, { contextSchemaVersion: 2, evaluatedModelRevision: null, evaluatedModelRevisions: [SHA_A, SHA_B] });
+  const entry = record({ benchmarks: [a] }), group = R.benchmarkContexts([entry])[0];
+  assert.equal(group.models[entry.key].revisionStatus, 'different-or-mixed');
+  assert.equal(group.models[entry.key].scores[0].evaluatedModelRevisions.length, 2);
+});

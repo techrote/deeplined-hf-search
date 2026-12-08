@@ -39,7 +39,9 @@
   function nextTreePage(link, firstUrl) {
     if (!link) return null;
     if (typeof link !== "string" || link.length > 8192) throw new Error("Invalid tree pagination header.");
-    const matches = [...link.matchAll(/<([^>]+)>\s*;\s*rel="?([^";,]+)"?/g)].filter(match => match[2].trim() === "next");
+    const relations = [...link.matchAll(/<([^>]+)>\s*;\s*rel="?([^";,]+)"?/g)];
+    if (!relations.length) throw new Error("Invalid tree pagination header.");
+    const matches = relations.filter(match => match[2].trim() === "next");
     if (!matches.length) return null;
     if (matches.length !== 1) throw new Error("Ambiguous tree pagination header.");
     const first = new URL(firstUrl);
@@ -68,8 +70,8 @@
       const lfs = object(entry.lfs) ? entry.lfs : {};
       const digest = lfs.oid || lfs.sha256;
       files.set(path, { path, size: Number.isSafeInteger(size) && size >= 0 ? size : old?.size ?? null,
-        ...(typeof digest === "string" && /^[a-f0-9]{64}$/i.test(digest) ? { sha256: digest } : {}),
-        ...(typeof entry.oid === "string" && /^[a-f0-9]{40}$/i.test(entry.oid) ? { gitOid: entry.oid } : {}) });
+        ...(typeof digest === "string" && /^[a-f0-9]{64}$/i.test(digest) ? { sha256: digest, lfs: { oid: digest } } : {}),
+        ...(typeof entry.oid === "string" && /^[a-f0-9]{40}$/i.test(entry.oid) ? { gitOid: entry.oid, oid: entry.oid } : {}) });
     }
     return [...files.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   }
@@ -115,6 +117,7 @@
         if (!object(model) || model.id !== id) throw new Error("Model API identity differs from the exact requested repository.");
         const revision = sha(model.sha), acquiredAt = now();
         if (requested && revision !== requested) throw new Error("Model API did not confirm the requested revision.");
+        if (revision && response.revisionHeader && sha(response.revisionHeader) !== revision) throw new Error("Model metadata revision header mismatch.");
         const acquisition = { model: { status: "available", url: modelUrl, revision, acquiredAt }, manifestComplete: false };
         if (!revision) {
           const report = options.analyze({ model, files: mergeFiles(model.siblings, []), acquiredAt, acquisition });
@@ -140,6 +143,7 @@
           if (!object(model) || model.id !== id || sha(model.sha) !== revision) {
             throw new Error("Pinned model metadata does not match the resolved repository revision.");
           }
+          if (response.revisionHeader && sha(response.revisionHeader) !== revision) throw new Error("Pinned model metadata revision header mismatch.");
           acquisition.model.url = apiUrl(id, revision);
         }
         const input = { model, revision, acquiredAt, acquisition };
@@ -153,12 +157,13 @@
             visited.add(treeUrl);
             const page = await get(treeUrl);
             if (!Array.isArray(page.data)) throw new Error("Unexpected repository tree response.");
+            if (page.revisionHeader && sha(page.revisionHeader) !== revision) throw new Error("File manifest revision header mismatch.");
             const room = LIMITS.files - tree.length;
             tree.push(...page.data.slice(0, room));
             pages++;
             if (page.data.length > room) truncated = true;
             treeUrl = nextTreePage(page.link, firstTree);
-            if (!treeUrl && page.data.length >= 1000 && !page.paginationVisible) truncated = true;
+            if (!treeUrl && !page.link && !page.paginationVisible) truncated = true;
           }
           truncated ||= !!treeUrl;
           acquisition.tree = { status: "available", url: firstTree, pages, truncated, revision };
@@ -168,6 +173,14 @@
           acquisition.tree = { status: "unavailable", url: firstTree, pages, truncated: true, revision, error: error.message };
         }
         if (Array.isArray(model.siblings) && model.siblings.length > LIMITS.files) acquisition.manifestComplete = false;
+        const admittedPaths = new Set([...(Array.isArray(model.siblings) ? model.siblings.slice(0, LIMITS.files) : []), ...tree]
+          .filter(entry => object(entry) && (!entry.type || entry.type === "file") && filePath(entry.path || entry.rfilename))
+          .map(entry => entry.path || entry.rfilename));
+        if (admittedPaths.size > LIMITS.files) {
+          acquisition.manifestComplete = false;
+          acquisition.tree.truncated = true;
+          acquisition.tree.reason = "Combined sibling and tree file manifest exceeded the file-entry bound.";
+        }
         input.files = mergeFiles(model.siblings, tree);
         for (const [field, filename] of Object.entries(CONFIG_FILES)) {
           check();

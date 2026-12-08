@@ -546,3 +546,14 @@ Single-file, zero-dependency HuggingFace model explorer with 4-level expandable 
 - Applied colour tokens to the newer controls and added search, benchmark/theme and leaderboard tests to the existing CI workflow.
 
 - Fixed retry counts resetting on queue reentry, added stale-backoff rejection, and paced leaderboard pages at one per second after live rate-limit testing.
+
+
+## 261208.01 — Model intelligence workstation 002
+
+- Added evidence-qualified architecture, parameter, quantization, tokenizer/context and lineage analysis, with fourteen explicitly fictional and reproducible metadata fixtures.
+- Added configurable TITAN RTX, Tesla and CPU deployment scenarios, selected-variant weight estimates, conventional KV arithmetic, per-device memory accounting, offload inputs and separate runtime compatibility findings.
+- Added a local research workspace with collections, notes, filters, comparison tables, benchmark-context views, observed revision changes and JSON/Markdown/CSV dossier exports.
+- Added cancellable revision-qualified metadata acquisition through the existing limiter, bounded manifests/configuration, scoped queue cancellation and precise partial-evidence states.
+- Preserved safe Markdown, hierarchy/advanced search, immutable file plans and user-initiated streaming. Imported claims require reacquisition before actionable downloads.
+- Added deterministic standalone generation and a source-matched evaluator package, plus Node, Chromium/Firefox and separate live metadata qualification jobs.
+- Review corrections preserve independent K80 memory, suppress unqualified evidence URLs, withhold unsupported head-dimension guesses, verify combined manifest bounds, reject conflicting revision headers, and prevent timeout-masked concurrency tests.

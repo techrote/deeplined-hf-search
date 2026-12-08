@@ -72,6 +72,22 @@ test("a wrong configuration revision header is not admitted as evidence",async()
   assert.equal(report.input.config,undefined);
   assert.match(report.acquisition.config.error,/revision header mismatch/);
 });
+test("conflicting model and tree revision headers cannot produce qualified evidence",async()=>{
+  const model=setup(url=>{
+    const result=defaults(url);
+    if(result.data?.id)result.revisionHeader=OTHER;
+    return result;
+  });
+  await assert.rejects(model.client.acquireModel(ID),/revision header mismatch/);
+  const tree=setup(url=>url.includes("/tree/")?{
+    data:[{type:"file",path:"wrong-revision.gguf",size:123}],revisionHeader:OTHER
+  }:defaults(url));
+  const report=await tree.client.acquireModel(ID);
+  assert.equal(report.acquisition.tree.status,"unavailable");
+  assert.equal(report.acquisition.manifestComplete,false);
+  assert(!report.input.files.some(file=>file.path==="wrong-revision.gguf"));
+  assert.match(report.acquisition.tree.error,/revision header mismatch/);
+});
 test("only same-model and same-revision tree pagination is followed", () => {
   const first="https://huggingface.co/api/models/"+ID+"/tree/"+SHA+"?recursive=true&limit=1000";
   const valid=first+"&cursor=next";
@@ -113,6 +129,21 @@ test("pagination attacks and repeated cursors do not escape the fixed route", as
   assert.equal(pages,1);
   assert.equal(report.acquisition.tree.status,"unavailable");
   assert(calls.every(call=>call.url.startsWith("https://huggingface.co/")));
+});
+test("hidden terminal pagination and the combined manifest cap remain explicitly incomplete",async()=>{
+  const hidden=setup(url=>url.includes("/tree/")?{data:[]}:defaults(url));
+  assert.equal((await hidden.client.acquireModel(ID)).acquisition.manifestComplete,false);
+  const union=setup(url=>{
+    const result=defaults(url);
+    if(result.data?.id)result.data.siblings=Array.from({length:3000},(_,i)=>({rfilename:"sibling-"+i+".json"}));
+    if(url.includes("/tree/"))return {data:[{type:"file",path:"extra.gguf",size:10}],paginationVisible:true};
+    return result;
+  });
+  const report=await union.client.acquireModel(ID);
+  assert.equal(report.input.files.length,3000);
+  assert.equal(report.acquisition.manifestComplete,false);
+  assert.equal(report.acquisition.tree.truncated,true);
+  assert.match(report.acquisition.tree.reason,/Combined/);
 });
 test("session cache is revision-specific, copied, bounded, and explicitly clearable", async () => {
   let current=SHA;

@@ -32,12 +32,14 @@ test("same-URL research consumers cancel independently; legacy dedup still share
   const api=setup((url,{signal})=>new Promise((resolve,reject)=>{
     const one={resolve,reject,signal};pending.push(one);
     signal.addEventListener("abort",()=>reject(Object.assign(new Error("abort"),{name:"AbortError"})),{once:true});
-  }));
+  }), {FETCH_TIMEOUT:5000});
   const a=new AbortController(),b=new AbortController();
   const first=api.fetchResearchMetadata("https://huggingface.co/same",{signal:a.signal});
   const firstResult=assert.rejects(first,{name:"AbortError"});
   const second=api.fetchResearchMetadata("https://huggingface.co/same",{signal:b.signal});
   await until(()=>pending.length===2);
+  assert.equal(pending[0].signal.aborted,false,"Second request must start before the first request times out");
+  assert.equal(api.stats().inflight,2);
   a.abort();pending[1].resolve(new Response('{"ok":true}'));
   await firstResult;
   assert.equal((await second).data.ok,true);
@@ -92,6 +94,18 @@ test("oversize, HTML and invalid JSON are permanent errors without retries",asyn
 test("metadata byte limits count bytes rather than UTF-16 code units",async()=>{
   const api=setup(async()=>new Response('"éééé"'));
   await assert.rejects(api.fetchResearchMetadata("https://huggingface.co/unicode",{maxBytes:8}),/byte limit/);
+});
+test("rejected response headers abort unread network bodies before releasing their slot",async()=>{
+  for(const status of [200,403]){
+    let signal;
+    const api=setup(async(url,options)=>{
+      signal=options.signal;
+      return {ok:status===200,status,headers:{get:key=>key.toLowerCase()==="content-length"?"1000000000":null},body:{getReader(){throw new Error("Oversized body must not be opened");}}};
+    });
+    await assert.rejects(api.fetchResearchMetadata("https://huggingface.co/advertised",{maxBytes:32}));
+    assert.equal(signal.aborted,true);
+    assert.equal(api.stats().controllers,0);assert.equal(api.stats().inflight,0);
+  }
 });
 test("the shared rate window covers research and legacy fetches",async()=>{
   const times=[];

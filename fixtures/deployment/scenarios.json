@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "provenance": "Synthetic arithmetic fixtures. These are not published models, model measurements, throughput benchmarks, or real repository revisions.",
+  "cases": [
+    {
+      "id": "fixture/gqa-8b",
+      "revision": null,
+      "parameters": {
+        "total": 8000000000,
+        "active": null,
+        "dtype": "bfloat16"
+      },
+      "architecture": {
+        "modelType": "llama",
+        "kind": "decoder-only",
+        "attentionType": "gqa",
+        "kvCacheKind": "standard",
+        "numLayers": 32,
+        "hiddenSize": 4096,
+        "attentionHeads": 32,
+        "kvHeads": 8,
+        "headDim": 128,
+        "isEncoderDecoder": false
+      },
+      "context": {
+        "maxTokens": 8192
+      },
+      "quantization": {
+        "method": null,
+        "bits": null
+      },
+      "files": {
+        "variants": []
+      }
+    },
+    {
+      "id": "fixture/mha-8b",
+      "revision": null,
+      "parameters": {
+        "total": 8000000000,
+        "active": null,
+        "dtype": "float16"
+      },
+      "architecture": {
+        "modelType": "llama",
+        "kind": "decoder-only",
+        "attentionType": "mha",
+        "kvCacheKind": "standard",
+        "numLayers": 32,
+        "hiddenSize": 4096,
+        "attentionHeads": 32,
+        "kvHeads": 32,
+        "headDim": 128,
+        "isEncoderDecoder": false
+      },
+      "context": {
+        "maxTokens": 8192
+      },
+      "quantization": {
+        "method": null,
+        "bits": null
+      },
+      "files": {
+        "variants": []
+      }
+    },
+    {
+      "id": "fixture/moe-total-48b-active-8b",
+      "revision": null,
+      "parameters": {
+        "total": 48000000000,
+        "active": 8000000000,
+        "dtype": "float16",
+        "isMoE": true
+      },
+      "architecture": {
+        "modelType": "llama",
+        "kind": "decoder-only",
+        "attentionType": "gqa",
+        "kvCacheKind": "standard",
+        "numLayers": 32,
+        "hiddenSize": 4096,
+        "attentionHeads": 32,
+        "kvHeads": 8,
+        "headDim": 128,
+        "isEncoderDecoder": false
+      },
+      "context": {
+        "maxTokens": 32768
+      },
+      "quantization": {
+        "method": null,
+        "bits": null
+      },
+      "files": {
+        "variants": []
+      }
+    },
+    {
+      "id": "fixture/multi-quant-8b",
+      "revision": null,
+      "parameters": {
+        "total": 8000000000
+      },
+      "architecture": {
+        "modelType": "llama",
+        "kind": "decoder-only",
+        "attentionType": "gqa",
+        "kvCacheKind": "standard",
+        "numLayers": 32,
+        "hiddenSize": 4096,
+        "attentionHeads": 32,
+        "kvHeads": 8,
+        "headDim": 128,
+        "isEncoderDecoder": false
+      },
+      "context": {
+        "maxTokens": 8192
+      },
+      "quantization": {
+        "method": null,
+        "bits": null
+      },
+      "files": {
+        "variants": [
+          {
+            "id": "q4",
+            "label": "Fixture Q4_K_M",
+            "format": "gguf",
+            "quantization": "Q4_K_M",
+            "bits": 4,
+            "files": [
+              "fixture-Q4_K_M.gguf"
+            ],
+            "bytes": 4800000000,
+            "knownBytes": 4800000000,
+            "complete": true,
+            "role": "model",
+            "evidenceStatus": "synthetic"
+          },
+          {
+            "id": "q8",
+            "label": "Fixture Q8_0",
+            "format": "gguf",
+            "quantization": "Q8_0",
+            "bits": 8,
+            "files": [
+              "fixture-Q8_0.gguf"
+            ],
+            "bytes": 8500000000,
+            "knownBytes": 8500000000,
+            "complete": true,
+            "role": "model",
+            "evidenceStatus": "synthetic"
+          }
+        ]
+      }
+    }
+  ]
+}

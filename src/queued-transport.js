@@ -141,6 +141,7 @@ function _dequeueNext() {
   _apiTimestamps.push(Date.now());
   _inflightCount++;
   _dispatchFetchWithRetry(item, item.generation, item.retries);
+  if (_workQueue.length) setTimeout(_dequeueNext, 0);
 }
 async function _dispatchFetchWithRetry(item, gen, retries) {
   if (isStale(gen) || item.cancelled) {
@@ -176,11 +177,12 @@ async function _dispatchFetchWithRetry(item, gen, retries) {
     catch { throw new SyntaxError("Invalid JSON response"); }
     if (item.responseType === "leaderboard") data = { data, revision: res.headers.get("X-Revision") };
     if (item.responseType === "research") data = { data, link: res.headers.get("Link"),
-      paginationVisible: res.headers.get("X-Deeplined-Pagination") === "complete",
+      paginationVisible: res.headers.get("X-Deeplined-Pagination") === "complete" || res.type === "basic" || res.type === "default",
       revisionHeader: res.headers.get("X-Repo-Commit") };
     incApiCalls(1);
     item.resolve(data);
   } catch (error) {
+    controller.abort();
     if (isStale(gen) || item.cancelled) {
       item.reject(item.cancelled ? queueAbortError() : new Error("stale generation"));
     } else {
