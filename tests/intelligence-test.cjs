@@ -141,11 +141,55 @@ test('MoE preserves total and active parameters as different quantities', () => 
   assert.ok(result.warnings.some(value => /active parameters do not replace/.test(value)));
 });
 
-test('complete safetensors dtype counts can supply a reported tensor total', () => {
+test('complete safetensors dtype counts supply an explicitly inferred parameter-count proxy', () => {
   const input = liveShape(); delete input.model.safetensors.total;
   const result = intelligence.analyzeModel(input);
   assert.equal(result.parameters.total, 8000000000);
   assert.equal(result.parameters.source, 'model-api.safetensors');
+  assert.equal(result.parameters.totalBasis, 'stored-tensor-proxy');
+  assert.equal(result.parameters.totalIsProxy, true);
+  assert.ok(hasEvidence(result, 'parameters.total', 'inferred'));
+  assert.ok(result.completeness.unverified.includes('parameters.total'));
+  assert.match(result.warnings.join(' '), /stored-tensor proxy/);
+});
+
+test('stored tensor proxies retain reported counts without guessing buffer or tied-weight corrections', () => {
+  const input = liveShape();
+  input.model.safetensors = { total: 137022720, parameters: { F32: 137022720 } };
+  const result = intelligence.analyzeModel(input);
+  assert.equal(result.parameters.total, 137022720);
+  assert.equal(result.parameters.storedTensorElements, 137022720);
+  assert.equal(result.parameters.totalIsProxy, true);
+  assert.match(result.evidence.find(item => item.field === 'parameters.total').note, /no correction is inferred/);
+});
+
+test('explicit model parameters and stored tensor elements retain distinct counting bases', () => {
+  const input = liveShape();
+  input.config.num_parameters = 7000000000;
+  const result = intelligence.analyzeModel(input);
+  assert.equal(result.parameters.total, 7000000000);
+  assert.equal(result.parameters.storedTensorElements, 8000000000);
+  assert.equal(result.parameters.totalBasis, 'reported-parameter-count');
+  assert.equal(result.parameters.totalIsProxy, false);
+  assert.ok(hasEvidence(result, 'parameters.total', 'reported'));
+  assert.match(result.warnings.join(' '), /different counting bases/);
+  input.config.total_parameters = 6000000000;
+  const conflicting = intelligence.analyzeModel(input);
+  assert.equal(conflicting.parameters.total, null);
+  assert.equal(conflicting.parameters.totalBasis, null);
+  assert.equal(conflicting.parameters.totalIsProxy, null);
+  assert.ok(hasEvidence(conflicting, 'parameters.total', 'conflicting'));
+});
+
+test('GGUF totals remain reported counts and unknown totals have no counting basis', () => {
+  const input = liveShape(); delete input.model.safetensors;
+  input.model.gguf = { total: 8000000000 };
+  const reported = intelligence.analyzeModel(input);
+  assert.equal(reported.parameters.totalBasis, 'reported-parameter-count');
+  assert.equal(reported.parameters.totalIsProxy, false);
+  const unknown = intelligence.analyzeModel({});
+  assert.equal(unknown.parameters.totalBasis, null);
+  assert.equal(unknown.parameters.totalIsProxy, null);
 });
 
 test('conflicting safetensors total and dtype counts do not select a total', () => {
@@ -233,6 +277,24 @@ test('conflicting file sizes are surfaced and never silently overwritten', () =>
   const result = intelligence.analyzeModel(input);
   assert.equal(result.files.entries.find(item => item.path === input.files[0].path).size, null);
   assert.equal(result.files.variants[0].bytes, null);
+  assert.equal(result.files.variants[0].complete, false);
+});
+
+test('size-only conflicts remain sticky across repeated observations and invalidate single-file candidates', () => {
+  const input = liveShape();
+  const path = 'model-Q4_K_M.gguf';
+  const digest = 'a'.repeat(64);
+  input.model.siblings = [{ rfilename: path }];
+  input.files = [100, 200, 100].map(size => ({ path, size, lfs: { oid: digest } }));
+  const result = intelligence.analyzeModel(input);
+  const file = result.files.entries[0], candidate = result.files.variants[0];
+  assert.equal(file.size, null);
+  assert.equal(file.sizeConflict, true);
+  assert.equal(file.contentConflict, false);
+  assert.equal(file.lfsSha256, digest);
+  assert.equal(candidate.bytes, null);
+  assert.equal(candidate.complete, false);
+  assert.match(candidate.notes.join(' '), /conflicting file-size or content evidence/);
 });
 
 test('empty weight files invalidate a candidate instead of implying zero memory', () => {

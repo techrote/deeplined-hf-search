@@ -1020,7 +1020,7 @@
 (function() {
   "use strict";
 // BEGIN GENERATED WORKSTATION MODULES
-const WORKSTATION_BUILD = {"version":"261208.01","sourceCommit":null,"sourceDigest":"ca83d8a4aead58028462f4010004d65b2ea600a7f252408fb5227e3bdafef933","baseCommit":"c14a90d7c53b70350a89550de4583bd4093ae820","buildKind":"standalone-source"};
+const WORKSTATION_BUILD = {"version":"261208.01","sourceCommit":null,"sourceDigest":"62f7ea634ad7bd6dea6506fc9c7723ccf38e6351fac5d5c800cd5a0dd7b52814","baseCommit":"c14a90d7c53b70350a89550de4583bd4093ae820","buildKind":"standalone-source"};
 const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible metadata fixtures","notice":"Every model, revision and measurement in this bundle is synthetic except documentation URLs. No benchmark scores or live model performance claims are included. Fixture reports disable Hub evidence links and live revision qualification.","fixtures":[{"key":"gqa","label":"Orchid · dense GQA","description":"Conventional grouped-query attention, a complete two-shard BF16 weight set, and an explicit tokenizer limit.","input":{"model":{"id":"fixture/Orchid-8B-GQA","library_name":"transformers","pipeline_tag":"text-generation","safetensors":{"total":8000000000,"parameters":{"BF16":8000000000}},"cardData":{"license":"fixture-only"},"sha":"1111111111111111111111111111111111111111"},"config":{"model_type":"qwen2","architectures":["Qwen2ForCausalLM"],"num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"num_key_value_heads":8,"max_position_embeddings":32768,"vocab_size":151936,"torch_dtype":"bfloat16"},"tokenizerConfig":{"tokenizer_class":"Qwen2Tokenizer","model_max_length":32768,"chat_template":"{% for message in messages %}{{ message.role }}: {{ message.content }}{% endfor %}","bos_token":null,"eos_token":"\u003c|endoftext|>","pad_token":"\u003c|endoftext|>","padding_side":"left"},"generationConfig":{"max_new_tokens":512,"eos_token_id":151645},"files":[{"path":"model-00001-of-00002.safetensors","size":8000000128},{"path":"model-00002-of-00002.safetensors","size":8000000128},{"path":"model.safetensors.index.json","size":256},{"path":"config.json","size":512},{"path":"tokenizer.json","size":5000000},{"path":"tokenizer_config.json","size":512}],"revision":"1111111111111111111111111111111111111111","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Orchid · dense GQA","purpose":"Conventional grouped-query attention, a complete two-shard BF16 weight set, and an explicit tokenizer limit.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}},{"key":"mha","label":"Cedar · conventional MHA","description":"An explicit GPT-2-style configuration whose MHA head count and head dimension are labelled schema inferences.","input":{"model":{"id":"fixture/Cedar-124M-MHA","safetensors":{"total":124000000,"parameters":{"F32":124000000}},"library_name":"transformers","pipeline_tag":"text-generation","sha":"2222222222222222222222222222222222222222"},"config":{"model_type":"gpt2","architectures":["GPT2LMHeadModel"],"n_layer":12,"n_embd":768,"n_head":12,"n_positions":1024,"vocab_size":50257,"torch_dtype":"float32"},"tokenizerConfig":{"tokenizer_class":"GPT2Tokenizer","model_max_length":1024},"files":[{"path":"model.safetensors","size":496000128},{"path":"config.json","size":512}],"revision":"2222222222222222222222222222222222222222","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Cedar · conventional MHA","purpose":"An explicit GPT-2-style configuration whose MHA head count and head dimension are labelled schema inferences.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}},{"key":"gguf-alternatives","label":"Orchid · GGUF alternatives","description":"Three alternative quantizations and a separate projector. Their sizes must not be added together as one model.","input":{"model":{"id":"fixture/Orchid-8B-GGUF","gguf":{"total":8000000000,"architecture":"qwen2","context_length":32768},"cardData":{"base_model":"fixture/Orchid-8B-GQA","base_model_relation":"quantized","license":"fixture-only"},"pipeline_tag":"text-generation","library_name":"gguf","sha":"3333333333333333333333333333333333333333"},"config":{"model_type":"qwen2","architectures":["Qwen2ForCausalLM"],"num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"num_key_value_heads":8,"max_position_embeddings":32768,"vocab_size":151936,"torch_dtype":"bfloat16"},"tokenizerConfig":{"tokenizer_class":"Qwen2Tokenizer","model_max_length":32768,"chat_template":"{% for message in messages %}{{ message.role }}: {{ message.content }}{% endfor %}","bos_token":null,"eos_token":"\u003c|endoftext|>","pad_token":"\u003c|endoftext|>","padding_side":"left"},"generationConfig":{"max_new_tokens":512,"eos_token_id":151645},"files":[{"path":"Orchid-8B-Q4_K_M-00001-of-00002.gguf","size":2400000000},{"path":"Orchid-8B-Q4_K_M-00002-of-00002.gguf","size":2400000000},{"path":"Orchid-8B-Q8_0.gguf","size":8600000000},{"path":"Orchid-8B-IQ3_XS.gguf","size":3600000000},{"path":"mmproj-Orchid-F16.gguf","size":800000000},{"path":"README.md","size":2048}],"revision":"3333333333333333333333333333333333333333","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Orchid · GGUF alternatives","purpose":"Three alternative quantizations and a separate projector. Their sizes must not be added together as one model.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}},{"key":"moe","label":"Juniper · sparse MoE","description":"The active 4B count does not replace the 70B total resident weights.","input":{"model":{"id":"fixture/Juniper-70B-A4B-MoE","library_name":"transformers","pipeline_tag":"text-generation","safetensors":{"total":70000000000,"parameters":{"BF16":70000000000}},"cardData":{"license":"fixture-only"},"sha":"4444444444444444444444444444444444444444"},"config":{"model_type":"qwen2_moe","architectures":["Qwen2MoeForCausalLM"],"num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"num_key_value_heads":8,"max_position_embeddings":131072,"vocab_size":151936,"torch_dtype":"bfloat16","num_local_experts":64,"num_experts_per_tok":4,"num_active_parameters":4000000000},"tokenizerConfig":{"tokenizer_class":"Qwen2Tokenizer","model_max_length":131072,"chat_template":"{% for message in messages %}{{ message.role }}: {{ message.content }}{% endfor %}","bos_token":null,"eos_token":"\u003c|endoftext|>","pad_token":"\u003c|endoftext|>","padding_side":"left"},"generationConfig":{"max_new_tokens":512,"eos_token_id":151645},"files":[{"path":"model.safetensors","size":140000000128}],"revision":"4444444444444444444444444444444444444444","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Juniper · sparse MoE","purpose":"The active 4B count does not replace the 70B total resident weights.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}},{"key":"packed-awq","label":"Orchid · packed AWQ","description":"Packed tensor elements are retained but cannot establish the original full model parameter count.","input":{"model":{"id":"fixture/Orchid-Packed-AWQ","library_name":"transformers","pipeline_tag":"text-generation","safetensors":{"total":1200000000,"parameters":{"I32":1000000000,"F16":200000000}},"cardData":{"base_model":"fixture/Orchid-8B-GQA","base_model_relation":"quantized"},"sha":"5555555555555555555555555555555555555555"},"config":{"model_type":"qwen2","architectures":["Qwen2ForCausalLM"],"num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"num_key_value_heads":8,"max_position_embeddings":32768,"vocab_size":151936,"torch_dtype":"bfloat16","quantization_config":{"quant_method":"awq","bits":4,"group_size":128,"zero_point":true}},"tokenizerConfig":{"tokenizer_class":"Qwen2Tokenizer","model_max_length":32768,"chat_template":"{% for message in messages %}{{ message.role }}: {{ message.content }}{% endfor %}","bos_token":null,"eos_token":"\u003c|endoftext|>","pad_token":"\u003c|endoftext|>","padding_side":"left"},"generationConfig":{"max_new_tokens":512,"eos_token_id":151645},"files":[{"path":"model.safetensors","size":4400000128}],"revision":"5555555555555555555555555555555555555555","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Orchid · packed AWQ","purpose":"Packed tensor elements are retained but cannot establish the original full model parameter count.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}},{"key":"latent-attention","label":"Sequoia · latent attention","description":"MLA cache layout requires runtime-specific handling; a conventional full-head KV formula is unavailable.","input":{"model":{"id":"fixture/Sequoia-Latent-MoE","library_name":"transformers","pipeline_tag":"text-generation","safetensors":{"total":671000000000,"parameters":{"BF16":671000000000}},"cardData":{"license":"fixture-only"},"sha":"6666666666666666666666666666666666666666"},"config":{"model_type":"deepseek_v3","architectures":["DeepseekV3ForCausalLM"],"num_hidden_layers":61,"hidden_size":7168,"num_attention_heads":128,"num_key_value_heads":128,"kv_lora_rank":512,"qk_rope_head_dim":64,"qk_nope_head_dim":128,"v_head_dim":128,"n_routed_experts":256,"num_experts_per_tok":8,"num_active_parameters":37000000000,"max_position_embeddings":163840,"torch_dtype":"bfloat16"},"tokenizerConfig":{"tokenizer_class":"Qwen2Tokenizer","model_max_length":32768,"chat_template":"{% for message in messages %}{{ message.role }}: {{ message.content }}{% endfor %}","bos_token":null,"eos_token":"\u003c|endoftext|>","pad_token":"\u003c|endoftext|>","padding_side":"left"},"generationConfig":{"max_new_tokens":512,"eos_token_id":151645},"files":[{"path":"model-00001-of-00100.safetensors","size":14000000000}],"acquisition":{"manifestComplete":false,"fixture":{"kind":"synthetic","label":"Sequoia · latent attention","purpose":"MLA cache layout requires runtime-specific handling; a conventional full-head KV formula is unavailable.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}},"revision":"6666666666666666666666666666666666666666","acquiredAt":"2026-12-08T00:00:00.000Z"}},{"key":"heterogeneous","label":"Hazel · heterogeneous layers","description":"Per-layer head changes, skipped attention and sliding/global layers invalidate a uniform cache formula.","input":{"model":{"id":"fixture/Hazel-Heterogeneous","library_name":"transformers","pipeline_tag":"text-generation","safetensors":{"total":8000000000,"parameters":{"BF16":8000000000}},"cardData":{"license":"fixture-only"},"sha":"7777777777777777777777777777777777777777"},"config":{"model_type":"llama","architectures":["LlamaForCausalLM"],"num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"num_key_value_heads":8,"max_position_embeddings":32768,"vocab_size":151936,"torch_dtype":"bfloat16","per_layer_config":{"3":{"num_key_value_heads":4},"11":{"skip":["attention"]}},"layer_types":["sliding_attention","full_attention"],"sliding_window":4096},"tokenizerConfig":{"tokenizer_class":"Qwen2Tokenizer","model_max_length":32768,"chat_template":"{% for message in messages %}{{ message.role }}: {{ message.content }}{% endfor %}","bos_token":null,"eos_token":"\u003c|endoftext|>","pad_token":"\u003c|endoftext|>","padding_side":"left"},"generationConfig":{"max_new_tokens":512,"eos_token_id":151645},"files":[{"path":"model-00001-of-00002.safetensors","size":8000000128},{"path":"model-00002-of-00002.safetensors","size":8000000128},{"path":"model.safetensors.index.json","size":256},{"path":"config.json","size":512},{"path":"tokenizer.json","size":5000000},{"path":"tokenizer_config.json","size":512}],"revision":"7777777777777777777777777777777777777777","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Hazel · heterogeneous layers","purpose":"Per-layer head changes, skipped attention and sliding/global layers invalidate a uniform cache formula.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}},{"key":"adapter","label":"Orchid · LoRA adapter","description":"Adapter tensors exclude required base-model weights. No complete deployment total is inferred.","input":{"model":{"id":"fixture/Orchid-Adapter","safetensors":{"total":16000000,"parameters":{"BF16":16000000}},"cardData":{"base_model":"fixture/Orchid-8B-GQA","base_model_relation":"adapter"},"sha":"8888888888888888888888888888888888888888"},"adapterConfig":{"peft_type":"LORA","base_model_name_or_path":"fixture/Orchid-8B-GQA","revision":"1111111111111111111111111111111111111111","r":16},"files":[{"path":"adapter_model.safetensors","size":32000128},{"path":"adapter_config.json","size":512}],"revision":"8888888888888888888888888888888888888888","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Orchid · LoRA adapter","purpose":"Adapter tensors exclude required base-model weights. No complete deployment total is inferred.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}},{"key":"encoder-decoder","label":"Birch · encoder–decoder","description":"Encoder and cross-attention state are not represented by the decoder-only KV formula.","input":{"model":{"id":"fixture/Birch-Encoder-Decoder","pipeline_tag":"text2text-generation","safetensors":{"total":223000000,"parameters":{"F32":223000000}},"sha":"9999999999999999999999999999999999999999"},"config":{"model_type":"t5","architectures":["T5ForConditionalGeneration"],"is_encoder_decoder":true,"num_layers":12,"num_decoder_layers":12,"d_model":768,"num_heads":12,"d_kv":64,"vocab_size":32128,"torch_dtype":"float32"},"tokenizerConfig":{"tokenizer_class":"T5Tokenizer","model_max_length":512},"files":[{"path":"model.safetensors","size":892000128}],"revision":"9999999999999999999999999999999999999999","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Birch · encoder–decoder","purpose":"Encoder and cross-attention state are not represented by the decoder-only KV formula.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}},{"key":"unknown","label":"Unknown · incomplete evidence","description":"The 7B repository-name suffix is not a parameter count; a tokenizer sentinel is not a real context limit; custom code is never executed.","input":{"model":{"id":"fixture/Unknown-7B","pipeline_tag":"text-generation","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"config":{"model_type":"unregistered_custom_model","architectures":["UnregisteredForCausalLM"],"num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"auto_map":{"AutoModelForCausalLM":"custom_module.UnregisteredForCausalLM"}},"tokenizerConfig":{"model_max_length":1e+30,"chat_template":"{{ dangerous_expression() }}"},"files":[{"path":"custom_module.py","size":1024},{"path":"weights.safetensors","size":5000000000}],"revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Unknown · incomplete evidence","purpose":"The 7B repository-name suffix is not a parameter count; a tokenizer sentinel is not a real context limit; custom code is never executed.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}},{"key":"incomplete-shards","label":"Orchid · incomplete shards","description":"Missing shard 2 keeps candidate bytes unknown; known bytes are only a lower bound.","input":{"model":{"id":"fixture/Orchid-Missing-Shards","gguf":{"total":8000000000,"architecture":"qwen2","context_length":32768},"cardData":{"base_model":"fixture/Orchid-8B-GQA","base_model_relation":"quantized","license":"fixture-only"},"pipeline_tag":"text-generation","library_name":"gguf","sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},"config":{"model_type":"qwen2","architectures":["Qwen2ForCausalLM"],"num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"num_key_value_heads":8,"max_position_embeddings":32768,"vocab_size":151936,"torch_dtype":"bfloat16"},"tokenizerConfig":{"tokenizer_class":"Qwen2Tokenizer","model_max_length":32768,"chat_template":"{% for message in messages %}{{ message.role }}: {{ message.content }}{% endfor %}","bos_token":null,"eos_token":"\u003c|endoftext|>","pad_token":"\u003c|endoftext|>","padding_side":"left"},"generationConfig":{"max_new_tokens":512,"eos_token_id":151645},"files":[{"path":"Orchid-Q4_K_M-00001-of-00003.gguf","size":1600000000},{"path":"Orchid-Q4_K_M-00003-of-00003.gguf","size":1600000000}],"acquisition":{"manifestComplete":false,"tree":{"status":"partial","pages":1,"truncated":true},"fixture":{"kind":"synthetic","label":"Orchid · incomplete shards","purpose":"Missing shard 2 keeps candidate bytes unknown; known bytes are only a lower bound.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}},"revision":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","acquiredAt":"2026-12-08T00:00:00.000Z"}},{"key":"conflicts","label":"Conflicting metadata","description":"Conflicting layer counts, context limits and tensor totals are surfaced and never resolved by picking the most convenient value.","input":{"model":{"id":"fixture/Conflicting-Metadata","library_name":"transformers","pipeline_tag":"text-generation","safetensors":{"total":8000000000,"parameters":{"BF16":7800000000}},"cardData":{"license":"fixture-only"},"sha":"cccccccccccccccccccccccccccccccccccccccc"},"config":{"model_type":"qwen2","architectures":["Qwen2ForCausalLM"],"num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"num_key_value_heads":8,"max_position_embeddings":32768,"vocab_size":151936,"torch_dtype":"bfloat16","n_layer":30,"max_seq_len":8192},"tokenizerConfig":{"tokenizer_class":"Qwen2Tokenizer","model_max_length":32768,"chat_template":"{% for message in messages %}{{ message.role }}: {{ message.content }}{% endfor %}","bos_token":null,"eos_token":"\u003c|endoftext|>","pad_token":"\u003c|endoftext|>","padding_side":"left"},"generationConfig":{"max_new_tokens":512,"eos_token_id":151645},"files":[{"path":"model-00001-of-00002.safetensors","size":8000000128},{"path":"model-00002-of-00002.safetensors","size":8000000128},{"path":"model.safetensors.index.json","size":256},{"path":"config.json","size":512},{"path":"tokenizer.json","size":5000000},{"path":"tokenizer_config.json","size":512}],"revision":"cccccccccccccccccccccccccccccccccccccccc","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Conflicting metadata","purpose":"Conflicting layer counts, context limits and tensor totals are surfaced and never resolved by picking the most convenient value.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}},{"key":"gqa-second-revision","label":"Orchid · second observed revision","description":"A local revision comparison with declared 128k context, separate 32k tokenizer limit, and RoPE metadata that is not multiplied again.","input":{"model":{"id":"fixture/Orchid-8B-GQA","library_name":"transformers","pipeline_tag":"text-generation","safetensors":{"total":8000000000,"parameters":{"BF16":8000000000}},"cardData":{"license":"fixture-only"},"sha":"dddddddddddddddddddddddddddddddddddddddd"},"config":{"model_type":"qwen2","architectures":["Qwen2ForCausalLM"],"num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"num_key_value_heads":8,"max_position_embeddings":131072,"vocab_size":151936,"torch_dtype":"bfloat16","rope_scaling":{"rope_type":"yarn","factor":4,"original_max_position_embeddings":32768}},"tokenizerConfig":{"tokenizer_class":"Qwen2Tokenizer","model_max_length":32768,"chat_template":"{% for message in messages %}{{ message.role }}: {{ message.content }}{% endfor %}","bos_token":null,"eos_token":"\u003c|endoftext|>","pad_token":"\u003c|endoftext|>","padding_side":"left"},"generationConfig":{"max_new_tokens":512,"eos_token_id":151645},"files":[{"path":"model-00001-of-00002.safetensors","size":8000000128},{"path":"model-00002-of-00002.safetensors","size":8000000128},{"path":"model.safetensors.index.json","size":256},{"path":"config.json","size":512},{"path":"tokenizer.json","size":5000000},{"path":"tokenizer_config.json","size":512}],"acquisition":{"manifestComplete":true,"observedRevisions":[{"revision":"1111111111111111111111111111111111111111","acquiredAt":"2026-12-07T00:00:00.000Z","source":"synthetic prior snapshot"}],"fixture":{"kind":"synthetic","label":"Orchid · second observed revision","purpose":"A local revision comparison with declared 128k context, separate 32k tokenizer limit, and RoPE metadata that is not multiplied again.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}},"revision":"dddddddddddddddddddddddddddddddddddddddd","acquiredAt":"2026-12-08T00:00:00.000Z"}},{"key":"untrusted","label":"Untrusted metadata text","description":"HTML-looking strings remain plain data; unsafe model identifiers and traversal filenames are excluded.","input":{"model":{"id":"fixture/Untrusted-Text","library_name":"transformers","pipeline_tag":"text-generation","safetensors":{"total":8000000000,"parameters":{"BF16":8000000000}},"cardData":{"license":"\u003cimg src=x onerror=alert(1)>","base_model":["../../escape","fixture/Orchid-8B-GQA"],"base_model_relation":"quantized","new_version":"javascript:alert(1)"},"sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},"config":{"model_type":"qwen2","architectures":["Qwen2ForCausalLM"],"num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"num_key_value_heads":8,"max_position_embeddings":32768,"vocab_size":151936,"torch_dtype":"bfloat16"},"tokenizerConfig":{"tokenizer_class":"\u003cscript>alert('tokenizer')\u003c/script>","model_max_length":32768,"chat_template":"{{ fetch('https://example.invalid') }}","bos_token":null,"eos_token":"\u003c|endoftext|>","pad_token":"\u003c|endoftext|>","padding_side":"left"},"generationConfig":{"max_new_tokens":512,"eos_token_id":151645},"files":[{"path":"../escape.gguf","size":1},{"path":"folder\\escape.gguf","size":1},{"path":"\u003cimg src=x onerror=alert(1)>.gguf","size":4000000000},{"path":"config.json","size":512}],"revision":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","acquiredAt":"2026-12-08T00:00:00.000Z","acquisition":{"manifestComplete":true,"fixture":{"kind":"synthetic","label":"Untrusted metadata text","purpose":"HTML-looking strings remain plain data; unsafe model identifiers and traversal filenames are excluded.","notice":"Fictional model identity and revision. No model was downloaded and no benchmark was measured."}}}}],"sources":[{"url":"https://huggingface.co/docs/hub/model-cards","use":"Card relations and metadata fields"},{"url":"https://huggingface.co/docs/transformers/main_classes/tokenizer","use":"Tokenizer length sentinel and template metadata"},{"url":"https://huggingface.co/docs/transformers/main/en/heterogeneous_configurations","use":"Per-layer configuration must not use a uniform cache layout"},{"url":"https://github.com/ggml-org/ggml/blob/master/docs/gguf.md","use":"GGUF file naming and shard conventions"}]};
 
 /* Source: src/intelligence.js */
@@ -1310,18 +1310,23 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     if (!adapterOnly && integer(gguf.total) !== null) paramCandidates.push(candidate(gguf.total, 'model-api.gguf', 'total'));
     if (!adapterOnly && integer(cfg.num_parameters) !== null) paramCandidates.push(candidate(cfg.num_parameters, cfgSource, 'num_parameters'));
     if (!adapterOnly && integer(cfg.total_parameters) !== null) paramCandidates.push(candidate(cfg.total_parameters, cfgSource, 'total_parameters'));
-    if (storedTensorElements !== null && !packedQuant && !adapterOnly) {
-      paramCandidates.push(candidate(storedTensorElements, 'model-api.safetensors', reportedStored ? 'total' : 'parameters', 'reported', 'Stored tensor elements are used as total parameter evidence for an uncompressed checkpoint; tied tensors and non-weight buffers may differ.'));
-      if (reportedStored && Number.isSafeInteger(sumCount) && sumCount > 0 && sumCount !== reportedStored) paramCandidates.push(candidate(sumCount, 'model-api.safetensors', 'parameters', 'reported', 'Dtype counts conflict with the separately reported total.'));
+    const usingStoredTensorProxy = paramCandidates.length === 0 && storedTensorElements !== null && !packedQuant && !adapterOnly;
+    if (usingStoredTensorProxy) {
+      paramCandidates.push(candidate(storedTensorElements, 'model-api.safetensors', reportedStored ? 'total' : 'parameters', 'inferred', 'Reported stored tensor elements are used as a parameter-count proxy for an uncompressed checkpoint. Buffers and shared tensors can make this differ from unique model or trainable parameters; no correction is inferred.'));
+      if (reportedStored && Number.isSafeInteger(sumCount) && sumCount > 0 && sumCount !== reportedStored) paramCandidates.push(candidate(sumCount, 'model-api.safetensors', 'parameters', 'inferred', 'Dtype counts conflict with the separately reported stored-tensor total.'));
     }
     const totalParameters = pick('parameters.total', paramCandidates, adapterOnly ? 'Adapter weights require a separately qualified base model; no full deployment parameter total is inferred.' : packedQuant ? 'Packed tensor counts are not the original model parameter count.' : 'No explicit total parameter metadata. Repository name sizes are not accepted as totals.');
+    const totalIsProxy = totalParameters === null ? null : usingStoredTensorProxy;
+    const totalBasis = totalParameters === null ? null : totalIsProxy ? 'stored-tensor-proxy' : 'reported-parameter-count';
+    if (totalIsProxy) warn('The parameter count is a stored-tensor proxy, not an independently established unique model or trainable parameter count. Buffers and shared tensors can change its relationship to resident weights.');
+    if (totalParameters !== null && !totalIsProxy && storedTensorElements !== null && totalParameters !== storedTensorElements) warn('Reported model parameters and stored tensor elements have different counts. The explicit parameter total is retained separately; buffers, shared tensors or quantization can explain different counting bases.');
     if (reportedStored && Number.isSafeInteger(sumCount) && sumCount > 0 && sumCount !== reportedStored) warn('Safetensors total differs from the sum of reported dtype counts. Stored-tensor metadata is inconsistent.');
     if (packedQuant && storedTensorElements !== null) warn('Safetensors includes a packed quantization method or integer tensor storage. Tensor elements are retained separately and not substituted for the original parameter count.');
     const activeParameters = pick('parameters.active', readAliases(cfg, ['num_active_parameters', 'active_parameters'], cfgSource, value => integer(value)));
     let dtypeCandidates = readAliases(cfg, ['dtype', 'torch_dtype'], cfgSource, dtype);
     if (!dtypeCandidates.length && cfg !== rootConfig) dtypeCandidates = readAliases(rootConfig, ['dtype', 'torch_dtype'], configSource, dtype);
     const parameterDtype = pick('parameters.dtype', dtypeCandidates);
-    const parameters = { total: totalParameters, active: activeParameters, storedTensorElements, dtypeCounts, dtype: parameterDtype, source: totalParameters === null ? null : paramCandidates[0].source, scope: adapterOnly ? 'adapter' : totalParameters !== null ? 'model' : 'unknown', adapterParameters: adapterOnly && !packedQuant ? storedTensorElements : null, isMoE: architecture.numExperts !== null ? architecture.numExperts > 1 : /moe|mixtral|dbrx|deepseek_v[23]/.test(mt) ? true : null };
+    const parameters = { total: totalParameters, totalBasis, totalIsProxy, active: activeParameters, storedTensorElements, dtypeCounts, dtype: parameterDtype, source: totalParameters === null ? null : paramCandidates[0].source, scope: adapterOnly ? 'adapter' : totalParameters !== null ? 'model' : 'unknown', adapterParameters: adapterOnly && !packedQuant ? storedTensorElements : null, isMoE: architecture.numExperts !== null ? architecture.numExperts > 1 : /moe|mixtral|dbrx|deepseek_v[23]/.test(mt) ? true : null };
     if (activeParameters && totalParameters && activeParameters > totalParameters) warn('Reported active parameter count exceeds the total parameter count.');
     if (adapterOnly) warn('This is an adapter checkpoint. Its own tensor count and files exclude the required base model.');
     if (parameters.isMoE) warn('Mixture-of-experts active parameters do not replace total resident model weights.');
@@ -1516,7 +1521,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       const allSizes = group.entries.every(item => item.size !== null);
       const shardComplete = group.splitTotal !== null ? !group.invalidSplit && group.entries.length === group.splitTotal && new Set(group.shardNumbers).size === group.splitTotal : null;
       let complete = group.splitTotal !== null ? shardComplete : entry.format === 'gguf' ? true : null;
-      if (group.entries.some(item => item.size === 0 || item.contentConflict)) complete = false;
+      if (group.entries.some(item => item.size === 0 || item.sizeConflict || item.contentConflict)) complete = false;
       variants.push({
         id: group.key, label: group.groupPath, format: entry.format,
         quantization: variantMethod, bits: variantBits,
@@ -1527,7 +1532,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
         evidenceStatus: 'filename-inferred',
         notes: [
           entry.format === 'gguf' && nameQuant.label ? 'Quantization label and nominal bits come from filenames, not parsed tensor types; mixed tensor encodings and block overhead can differ.' : 'Format comes from filenames; checkpoint contents have not been inspected.',
-          complete === false ? 'Shard sequence is incomplete, invalid, or includes an empty weight file.' : 'Grouping does not establish that tokenizer, configuration, adapters, or auxiliary components are complete.'
+          complete === false ? 'Shard sequence is incomplete, invalid, empty, or has conflicting file-size or content evidence.' : 'Grouping does not establish that tokenizer, configuration, adapters, or auxiliary components are complete.'
         ]
       });
       if (complete === false) warn('Incomplete or invalid weight group: ' + group.groupPath + '.');
@@ -1621,6 +1626,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     { id: 'vllm-gpu', title: 'vLLM GPU installation requirements', url: 'https://docs.vllm.ai/en/latest/getting_started/installation/gpu/', checked: '2026-12-08' },
     { id: 'vllm-gguf', title: 'vLLM GGUF support', url: 'https://docs.vllm.ai/en/latest/features/quantization/gguf/', checked: '2026-12-08' },
     { id: 'bnb', title: 'bitsandbytes CUDA hardware and feature requirements', url: 'https://huggingface.co/docs/bitsandbytes/main/installation', checked: '2026-12-08' },
+    { id: 'bnb-offload', title: 'Transformers 5.17.0 LLM.int8 CPU offload representation', url: 'https://huggingface.co/docs/transformers/v5.17.0/quantization/bitsandbytes#offloading', checked: '2026-12-08' },
     { id: 'transformers-gguf', title: 'Transformers 5.17.0 GGUF loaders and dequantization', url: 'https://huggingface.co/docs/transformers/v5.17.0/quantization/gguf', checked: '2026-12-08' },
     { id: 'accelerate', title: 'Accelerate big model inference and device maps', url: 'https://huggingface.co/docs/accelerate/main/concept_guides/big_model_inference', checked: '2026-12-08' }
   ].map(Object.freeze));
@@ -1758,12 +1764,15 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     const componentOnly = variants.length > 0 && !models.length && variants.every(item => item && ['adapter', 'projector'].includes(item.role));
     if (componentOnly) warnings.push('Only adapter/projector components are evidenced; a full base model deployment cannot be sized from component parameter counts.');
     if (selected && selected.complete === false) warnings.push('The selected weight set has missing shards or incomplete file evidence; known bytes are a lower bound only.');
+    if (selected && selected.complete !== true && selected.complete !== false) warnings.push('Completeness of the selected weight set is unverified. Conditional parameter-based memory arithmetic does not establish a complete checkpoint or a usable runtime package.');
     return { selected, selectionRequired: !selected && models.length > 1, availableCount: models.length, componentOnly };
   }
 
   function estimateWeights(report, options, selection, assumptions, warnings) {
     const parameters = record(report.parameters), architecture = record(report.architecture), quantization = record(report.quantization);
     const total = integer(parameters.total, 1, 1000000000000000) ? parameters.total : null;
+    const parameterCountIsProxy = total === null ? null : parameters.totalIsProxy === true || parameters.totalBasis === 'stored-tensor-proxy' || (!parameters.totalBasis && parameters.source === 'model-api.safetensors');
+    const parameterCountBasis = total === null ? null : parameterCountIsProxy ? 'stored-tensor-proxy' : parameters.totalBasis === 'reported-parameter-count' ? 'reported-parameter-count' : 'provided-total';
     const selected = selection.selected;
     const artifactBytes = selected && Number.isSafeInteger(selected.bytes) && selected.bytes >= 0 ? selected.bytes : null;
     const knownArtifactBytes = selected && Number.isSafeInteger(selected.knownBytes) && selected.knownBytes >= 0 ? selected.knownBytes : artifactBytes;
@@ -1802,14 +1811,18 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     } else if (estimatedBytes !== null) overheadBytes = null;
     if (bits !== null && bits < 16 && basis === 'parameter-formula') assumptions.push('Low-bit packing allowance: ' + options.quantOverheadPercent + '% of nominal weight bytes, an editable assumption for scales, zero points and mixed-precision tensors.');
     if (basis === 'parameter-formula' && rawBytes !== null) assumptions.push('Nominal weight payload = total parameters × ' + bits + ' bits ÷ 8. This is a storage arithmetic floor, not exact resident memory.');
+    if (parameterCountIsProxy) {
+      warnings.push('The reported parameter total is a stored-tensor proxy, not a verified count of unique or trainable parameters. Buffers and shared or duplicate serialized tensors may be included.');
+      if (basis === 'parameter-formula') assumptions.push('Parameter-based sizing treats every reported stored tensor element at the selected or declared uniform width. Mixed dtypes can differ; no buffer or tied-weight deductions are guessed.');
+    }
     if (parameters.active !== undefined && parameters.active !== null) assumptions.push('All ' + (total === null ? 'unknown-total' : total.toLocaleString('en-US')) + ' parameters are budgeted for weights; active MoE parameters do not replace total parameters.');
     if (!selectedValid) estimatedBytes = null;
     if (estimatedBytes === null) warnings.push('Resident weight memory is unknown under these inputs. Provide evidenced total parameters and resident precision, or select one complete artifact with a suitable loading assumption.');
     return {
-      known: estimatedBytes !== null, totalParameters: total, activeParameters: positive(parameters.active) ? parameters.active : null,
+      known: estimatedBytes !== null, totalParameters: total, parameterCountBasis, parameterCountIsProxy, activeParameters: positive(parameters.active) ? parameters.active : null,
       rawBytes, estimatedBytes, overheadBytes, artifactBytes, knownArtifactBytes, bits, basis, hypothetical,
       selectedVariantId: selected ? boundedText(selected.id, 2048) : null,
-      selectionRequired: selection.selectionRequired, artifactComplete: selected ? selected.complete === true : null,
+      selectionRequired: selection.selectionRequired, artifactComplete: selected && typeof selected.complete === 'boolean' ? selected.complete : null,
       format, method, sourceBits: positive(suppliedBits) && suppliedBits <= 64 ? suppliedBits : null, dtype: hypothetical ? options.weightPrecision : declaredDtype || null, residencyAmbiguous
     };
   }
@@ -1887,9 +1900,15 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     if (active.length > 1) add('multi-gpu-placement', 'warning', 'The layer split is a planning assumption, not a validated device map. Independent VRAM capacities are checked separately; layers, embeddings, KV placement and scratch buffers can be uneven.', 'accelerate');
     if (active.length > 1 && /shared|x1|×1/i.test(hardware.interconnect)) add('shared-pcie', 'warning', 'The specified shared or ×1 PCIe link can constrain transfers between host and GPUs. Aggregate VRAM does not establish usable throughput; no speed estimate is made.', 'accelerate');
     if (options.gpuOffloadPercent > 0 && options.gpuOffloadPercent < 100 && active.length) add('offload-behaviour', 'warning', 'The offload percentage is a weight-byte allocation assumption. Real runtime layer maps and staging can require extra host/GPU memory and PCIe transfers.', 'accelerate');
+    if (usesBnbFp32Offload(weights, options, active.length ? options.gpuOffloadPercent / 100 : 0)) add('bnb-cpu-fp32-offload', 'warning', 'The documented Transformers LLM.int8 CPU-offload path keeps CPU-assigned weights in FP32. This scenario budgets that expanded host representation and requires the explicit FP32 CPU-offload configuration and an appropriate device map.', 'bnb-offload');
     const variants = Array.isArray(record(report.files).variants) ? report.files.variants : [];
     if (record(report.lineage).isAdapter || variants.some(item => item && item.role === 'adapter') && !weights.selectedVariantId) add('adapter-base-required', 'warning', 'Adapter artifacts require their base model and may need additional memory; adapter-only bytes never qualify a standalone deployment.', 'accelerate');
     return { status: checks.some(check => check.severity === 'blocked') ? 'blocked' : 'needs-verification', checks };
+  }
+
+  function usesBnbFp32Offload(weights, options, gpuShare) {
+    return options.runtime === 'transformers' && gpuShare > 0 && gpuShare < 1 && weights.sourceBits === 8 &&
+      /bitsandbytes|\bbnb\b|llm[._-]?int8/.test(weights.method) && ['auto', 'int8'].includes(options.weightPrecision);
   }
 
   function budgetRecord(name, capacityBytes, reserveBytes, weightsBytes, kvBytes, overheadBytes, active) {
@@ -1945,9 +1964,20 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       const allocation = budgetRecord(device.name, device.memoryGiB * GIB, device.reserveGiB * GIB, weightBytes, kvBytes, overhead(weightBytes, kvBytes, active), active);
       return { index: device.index, computeCapability: device.computeCapability, allocationShare: share, ...allocation };
     });
-    const systemWeightBytes = roundBytes(scaled(weights.estimatedBytes, 1 - gpuShare + (options.retainHostCopy ? gpuShare : 0)));
+    const bnbFp32Offload = usesBnbFp32Offload(weights, options, gpuShare);
+    let cpuAssignedWeightBytes = roundBytes(scaled(weights.estimatedBytes, 1 - gpuShare));
+    if (bnbFp32Offload) cpuAssignedWeightBytes = weights.known && weights.totalParameters !== null ? roundBytes(weights.totalParameters * 4 * (1 - gpuShare)) : null;
+    const retainedHostWeightBytes = roundBytes(scaled(weights.estimatedBytes, options.retainHostCopy ? gpuShare : 0));
+    const systemWeightBytes = knownSum([cpuAssignedWeightBytes, retainedHostWeightBytes]);
     const systemKvBytes = roundBytes(scaled(kv.bytes, 1 - kvGpuShare));
     const system = budgetRecord('System RAM', hardware.systemRamGiB * GIB, hardware.systemReserveGiB * GIB, systemWeightBytes, systemKvBytes, overhead(systemWeightBytes, systemKvBytes, true), true);
+    system.weightsBasis = bnbFp32Offload ? 'transformers-bnb-fp32-offload' : 'same-weight-representation';
+    system.cpuAssignedWeightBytes = cpuAssignedWeightBytes;
+    system.retainedHostWeightBytes = retainedHostWeightBytes;
+    if (bnbFp32Offload) {
+      assumptions.push('Transformers LLM.int8 mixed CPU/GPU planning uses FP32 for CPU-assigned parameters. The offload share is assumed proportional to original parameter count; actual module maps and unquantized modules can differ.');
+      if (cpuAssignedWeightBytes === null) warnings.push('FP32 CPU-offload memory is unknown because an original total parameter count and a complete weight scenario are required. Packed artifact bytes cannot supply that count.');
+    }
     if (options.retainHostCopy && gpuShare > 0) assumptions.push('Host RAM retains a complete copy of GPU-resident weights in addition to CPU-assigned weights.');
     else if (gpuShare > 0) assumptions.push('A full duplicate host copy of GPU weights is not budgeted. Loading-time staging, mmap residency and runtime copies can increase host usage.');
     assumptions.push('Runtime allowance = ' + options.runtimeOverheadGiB + ' GiB per active compute device and host + ' + options.runtimeOverheadPercent + '% of each allocated weight/KV payload. It is an editable scenario, not a measured peak.');
@@ -1959,7 +1989,6 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     const compatibility = compatibilityChecks(report, options, hardware, weights, devices);
     const allocations = [system, ...devices.filter(device => device.active)];
     let status = allocations.some(item => item.status === 'over-budget') ? 'over-budget' : allocations.some(item => item.status === 'indeterminate') || !weights.known || !kv.known ? 'indeterminate' : 'within-assumed-budget';
-    if (selection.selected && selection.selected.complete !== true && options.weightPrecision === 'auto') status = status === 'over-budget' ? status : 'indeterminate';
     const labels = { 'within-assumed-budget': 'Within the assumed memory budget', 'over-budget': 'Exceeds an assumed memory budget', 'indeterminate': 'Insufficient evidence for a complete budget', 'invalid-input': 'Invalid planning inputs' };
     const gpuEstimatedBytes = knownSum(devices.map(device => device.estimatedBytes));
     const runtimeOverheadBytes = knownSum([system.overheadBytes, ...devices.map(device => device.overheadBytes)]);
@@ -1967,7 +1996,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     return {
       schemaVersion: SCHEMA_VERSION, ...identity, status, label: labels[status], options, hardware, weights, kv,
       runtime: { overheadBytes: runtimeOverheadBytes, fixedOverheadGiB: options.runtimeOverheadGiB, variableOverheadPercent: options.runtimeOverheadPercent, measured: false },
-      memory: { totalEstimatedBytes: knownSum([gpuEstimatedBytes, system.estimatedBytes]), gpuEstimatedBytes, systemEstimatedBytes: system.estimatedBytes, devices, system,
+      memory: { totalEstimatedBytes: knownSum([gpuEstimatedBytes, system.estimatedBytes]), allocatedWeightBytes: knownSum([systemWeightBytes, ...devices.map(device => device.weightsBytes)]), gpuEstimatedBytes, systemEstimatedBytes: system.estimatedBytes, devices, system,
         totalPhysicalGpuBytes: devices.reduce((sum, device) => sum + device.capacityBytes, 0),
         largestAvailableGpuBytes: devices.length ? Math.max(...devices.map(device => device.availableBytes)) : 0,
         pooledGpuMemory: false, effectiveGpuOffloadPercent: gpuShare * 100, effectiveKvGpuPercent: kvGpuShare * 100,
@@ -1988,7 +2017,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     if (!Array.isArray(values) || values.length > 128 || !values.every(value => integer(value, 1, 16777216))) throw new TypeError('Context sweep requires at most 128 positive integer lengths, no larger than 16777216.');
     return unique(values).sort((a, b) => a - b).map(contextTokens => {
       const result = analyzeDeployment(report, Object.assign({}, record(options), { contextTokens }), hardware);
-      return { contextTokens, status: result.status, weightsBytes: result.weights ? result.weights.estimatedBytes : null,
+      return { contextTokens, status: result.status, weightsBytes: result.memory ? result.memory.allocatedWeightBytes : null,
         kvBytes: result.kv ? result.kv.bytes : null, runtimeBytes: result.runtime ? result.runtime.overheadBytes : null,
         totalEstimatedBytes: result.memory ? result.memory.totalEstimatedBytes : null,
         gpuEstimatedBytes: result.memory ? result.memory.gpuEstimatedBytes : null,
@@ -2071,20 +2100,20 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     return next.href;
   }
   function mergeFiles(siblings, tree) {
-    const files = new Map();
-    for (const entry of [...(Array.isArray(siblings) ? siblings.slice(0, LIMITS.files) : []), ...tree]) {
+    const paths = new Set(), observations = [];
+    for (const entry of [...(Array.isArray(siblings) ? siblings.slice(0, LIMITS.files) : []), ...(Array.isArray(tree) ? tree.slice(0, LIMITS.files) : [])]) {
       if (!object(entry) || (entry.type && entry.type !== "file")) continue;
       const path = entry.path || entry.rfilename;
-      if (!filePath(path) || (!files.has(path) && files.size >= LIMITS.files)) continue;
+      if (!filePath(path) || (!paths.has(path) && paths.size >= LIMITS.files)) continue;
+      paths.add(path);
       const size = entry.size ?? entry.lfs?.size;
-      const old = files.get(path);
       const lfs = object(entry.lfs) ? entry.lfs : {};
       const digest = lfs.oid || lfs.sha256;
-      files.set(path, { path, size: Number.isSafeInteger(size) && size >= 0 ? size : old?.size ?? null,
+      observations.push({ path, size: Number.isSafeInteger(size) && size >= 0 ? size : null,
         ...(typeof digest === "string" && /^[a-f0-9]{64}$/i.test(digest) ? { sha256: digest, lfs: { oid: digest } } : {}),
         ...(typeof entry.oid === "string" && /^[a-f0-9]{40}$/i.test(entry.oid) ? { gitOid: entry.oid, oid: entry.oid } : {}) });
     }
-    return [...files.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+    return observations.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   }
   function createClient(options) {
     if (!options || typeof options.request !== "function" || typeof options.analyze !== "function") {
@@ -2247,6 +2276,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
   const MODEL_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}\/[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
   const DENIED_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
   const GiB = 1073741824;
+  let mountSequence = 0;
   function fail(message) { throw new Error(message); }
   function text(value, max = 1000) { return typeof value === 'string' ? value.slice(0, max) : ''; }
   function finite(value) { return typeof value === 'number' && Number.isFinite(value); }
@@ -2289,6 +2319,12 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     const list = typeof value === 'string' ? value.split(',') : Array.isArray(value) ? value : [];
     return [...new Set(list.filter(item => typeof item === 'string').map(item => item.trim().slice(0, 40)).filter(Boolean))].slice(0, LIMITS.tags);
   }
+  function requireFieldTypes(object, fields, type, prefix) {
+    for (const key of fields) {
+      const value = object[key];
+      if (value !== null && value !== undefined && typeof value !== type) fail('Invalid ' + prefix + '.' + key + ': expected ' + type + ' or unknown.');
+    }
+  }
   function normalizeReport(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) fail('A model evidence report is required.');
     const report = cloneSafe(input);
@@ -2298,6 +2334,18 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     report.revision = report.revision && SHA.test(report.revision) ? report.revision.toLowerCase() : report.revision || null;
     report.pinned = Boolean(report.pinned && SHA.test(report.revision || ''));
     for (const field of ['architecture', 'parameters', 'context', 'tokenizer', 'quantization', 'lineage', 'files', 'completeness']) if (!report[field] || typeof report[field] !== 'object' || Array.isArray(report[field])) report[field] = {};
+    requireFieldTypes(report, ['acquiredAt', 'sourceKind'], 'string', 'report');
+    requireFieldTypes(report.architecture, ['name', 'modelType', 'kind', 'attentionType', 'kvCacheKind', 'dtype'], 'string', 'architecture');
+    requireFieldTypes(report.architecture, ['numLayers', 'hiddenSize', 'attentionHeads', 'kvHeads', 'headDim'], 'number', 'architecture');
+    requireFieldTypes(report.parameters, ['total', 'active', 'storedTensorElements', 'adapterParameters'], 'number', 'parameters');
+    requireFieldTypes(report.parameters, ['scope', 'source', 'totalBasis'], 'string', 'parameters');
+    requireFieldTypes(report.parameters, ['totalIsProxy'], 'boolean', 'parameters');
+    requireFieldTypes(report.context, ['maxTokens', 'tokenizerMaxTokens'], 'number', 'context');
+    requireFieldTypes(report.context, ['interpretation'], 'string', 'context');
+    requireFieldTypes(report.tokenizer, ['className'], 'string', 'tokenizer');
+    requireFieldTypes(report.tokenizer, ['chatTemplatePresent'], 'boolean', 'tokenizer');
+    requireFieldTypes(report.quantization, ['method'], 'string', 'quantization');
+    requireFieldTypes(report.lineage, ['interpretation'], 'string', 'lineage');
     for (const field of ['evidence', 'warnings', 'benchmarks']) if (!Array.isArray(report[field])) report[field] = [];
     if (report.benchmarks.length > LIMITS.benchmarks) fail('A report exceeds the benchmark limit.');
     report.warnings = report.warnings.filter(item => typeof item === 'string').map(item => item.slice(0, 2000));
@@ -2324,7 +2372,11 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       report.warnings.push(manifestRejected + ' invalid or duplicate manifest entries were rejected; manifest completeness is unverified.');
     }
     const variants = Array.isArray(report.files.variants) ? report.files.variants : [];
+    const variantIds = new Set();
     report.files.variants = variants.filter(variant => variant && typeof variant.id === 'string' && Array.isArray(variant.files)).map(variant => {
+      if (!variant.id || variant.id.length > 2048 || variantIds.has(variant.id)) fail('Weight variant IDs must be unique nonempty strings of at most 2048 characters.');
+      variantIds.add(variant.id);
+      requireFieldTypes(variant, ['label', 'format', 'role', 'evidenceStatus'], 'string', 'weight variant');
       const files = [...new Set(variant.files.filter(path => validPath(path) && entryMap.has(path)))];
       const dropped = files.length !== variant.files.length;
       const knownBytes = files.reduce((sum, path) => sum + (entryMap.get(path).size || 0), 0);
@@ -2337,9 +2389,12 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       if (compromised) report.warnings.push('Variant ' + variant.id + ': inconsistent membership or byte totals; complete model size is unavailable.');
       return { ...variant, files, knownBytes, bytes: !compromised && allKnown ? knownBytes : null, complete: compromised ? false : variant.complete, evidenceStatus: declaredConflict ? 'conflicting' : variant.evidenceStatus, notes };
     });
+    report.quantization.variants = report.files.variants;
     report.benchmarks = report.benchmarks.filter(score => score && finite(score.value) && typeof score.context === 'string' && score.context.length <= 20000 && typeof score.label === 'string').map(score => ({ ...score, label: score.label.slice(0, 500), sourceURL: safeURL(score.sourceURL) || '' }));
+    for (const item of report.evidence) if (item && typeof item === 'object') requireFieldTypes(item, ['field', 'status', 'source', 'path', 'note', 'url'], 'string', 'evidence');
     for (const field of ['missing', 'conflicting', 'unverified']) report.completeness[field] = Array.isArray(report.completeness[field]) ? report.completeness[field].filter(item => typeof item === 'string') : [];
     report.lineage.parents = Array.isArray(report.lineage.parents) ? report.lineage.parents.filter(item => item && typeof item === 'object') : [];
+    for (const parent of report.lineage.parents) requireFieldTypes(parent, ['id', 'relation', 'revision', 'source', 'evidenceStatus'], 'string', 'lineage parent');
     report.quantization.families = Array.isArray(report.quantization.families) ? report.quantization.families.filter(item => typeof item === 'string') : [];
     return report;
   }
@@ -2349,7 +2404,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     const now = typeof options.now === 'string' ? options.now : new Date().toISOString();
     const fixture = normalized.sourceKind === 'fixture' || Boolean(normalized.fixture) || options.sourceKind === 'fixture';
     const sourceKind = fixture ? 'fixture' : options.imported || normalized.sourceKind === 'imported' || options.sourceKind === 'imported' ? 'imported' : 'live';
-    return { key: snapshotKey(normalized), report: normalized, sourceKind, imported: Boolean(options.imported), pinQualified: sourceKind === 'live' && normalized.pinned, notes: text(options.notes, LIMITS.notes), tags: normalizeTags(options.tags), addedAt: text(options.addedAt, 80) || now, updatedAt: now, selectedVariantId: text(options.selectedVariantId, 300) };
+    return { key: snapshotKey(normalized), report: normalized, sourceKind, imported: Boolean(options.imported), pinQualified: sourceKind === 'live' && normalized.pinned, notes: text(options.notes, LIMITS.notes), tags: normalizeTags(options.tags), addedAt: text(options.addedAt, 80) || now, updatedAt: now, selectedVariantId: text(options.selectedVariantId, 2048) };
   }
   function emptyCollection(title = 'Local research') {
     return { id: 'collection-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), title: text(title, 80).trim() || 'Untitled collection', entries: [] };
@@ -2472,6 +2527,18 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       return { key: stable(descriptor), descriptor, context };
     } catch { return null; }
   }
+  function benchmarkSettingScopes(descriptor) {
+    return [['', descriptor], ['metric', descriptor.metric], ['evaluationSettings.entry', descriptor.evaluationSettings?.entry], ['evaluationSettings.result', descriptor.evaluationSettings?.result], ['evaluationSettings.metric', descriptor.evaluationSettings?.metric]].filter(([, scope]) => scope && typeof scope === 'object');
+  }
+  function benchmarkScaleDescriptions(descriptor) {
+    const values = [];
+    for (const [path, scope] of benchmarkSettingScopes(descriptor)) {
+      for (const key of ['scale', 'unit', 'units']) {
+        if (scope[key] !== undefined && scope[key] !== null && scope[key] !== '') values.push({ field: path ? path + '.' + key : key, value: scope[key] });
+      }
+    }
+    return values;
+  }
   function benchmarkContextGaps(descriptor) {
     if (descriptor.version === 'Open LLM Leaderboard v2') {
       const missing = [];
@@ -2481,8 +2548,8 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       if (!descriptor.scale) missing.push('metric scale');
       return missing;
     }
-    const dataset = descriptor.dataset || {}, metric = descriptor.metric || {};
-    const scopes = [descriptor, metric, descriptor.evaluationSettings?.entry, descriptor.evaluationSettings?.result, descriptor.evaluationSettings?.metric].filter(value => value && typeof value === 'object');
+    const dataset = descriptor.dataset || {};
+    const scopes = benchmarkSettingScopes(descriptor).map(([, scope]) => scope);
     const has = names => scopes.some(scope => names.some(name => scope[name] !== undefined && scope[name] !== null && scope[name] !== ''));
     const missing = [];
     if (!dataset.split) missing.push('dataset split');
@@ -2492,6 +2559,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     if (!has(['harness', 'harnessVersion', 'harness_version', 'evaluation_harness'])) missing.push('harness/version');
     if (!has(['prompt', 'promptTemplate', 'prompt_template', 'chat_template'])) missing.push('prompt setup');
     if (!has(['fewShot', 'few_shot', 'num_fewshot', 'n_shots', 'shots'])) missing.push('few-shot setting');
+    if (!benchmarkScaleDescriptions(descriptor).length) missing.push('metric scale/unit');
     return missing;
   }
   function benchmarkContexts(records) {
@@ -2499,17 +2567,21 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     for (const record of records) {
       for (const score of record.report.benchmarks || []) {
         const identity = benchmarkDescriptor(score); if (!identity) continue;
-        if (!contexts.has(identity.key)) contexts.set(identity.key, { key: identity.key, label: score.label, descriptor: identity.descriptor, missingContext: benchmarkContextGaps(identity.descriptor), models: {} });
+        if (!contexts.has(identity.key)) contexts.set(identity.key, { key: identity.key, label: score.label, descriptor: identity.descriptor, scaleDescriptions: benchmarkScaleDescriptions(identity.descriptor), missingContext: benchmarkContextGaps(identity.descriptor), models: {} });
         const group = contexts.get(identity.key);
         if (!group.models[record.key]) group.models[record.key] = { scores: [], values: [], value: null, status: 'missing', revisionStatus: 'unreported' };
         const result = group.models[record.key];
-        const declaredRevisions = [...new Set([identity.context.evaluatedModelRevision, ...(Array.isArray(identity.context.evaluatedModelRevisions) ? identity.context.evaluatedModelRevisions : [])].filter(value => typeof value === 'string' && SHA.test(value)).map(value => value.toLowerCase()))];
-        result.scores.push({ ...score, evaluatedModelRevision: declaredRevisions.length === 1 ? declaredRevisions[0] : null, evaluatedModelRevisions: declaredRevisions, historical: Boolean(identity.context.historical) });
+        const rawRevisions = Array.isArray(identity.context.evaluatedModelRevisions) ? identity.context.evaluatedModelRevisions.slice() : [];
+        if (identity.context.evaluatedModelRevisions !== undefined && !Array.isArray(identity.context.evaluatedModelRevisions)) rawRevisions.push(identity.context.evaluatedModelRevisions);
+        if (identity.context.evaluatedModelRevision !== null && identity.context.evaluatedModelRevision !== undefined && identity.context.evaluatedModelRevision !== '') rawRevisions.push(identity.context.evaluatedModelRevision);
+        const unresolvedRevision = rawRevisions.length === 0 || rawRevisions.some(value => typeof value !== 'string' || !SHA.test(value));
+        const declaredRevisions = [...new Set(rawRevisions.filter(value => typeof value === 'string' && SHA.test(value)).map(value => value.toLowerCase()))];
+        result.scores.push({ ...score, evaluatedModelRevision: declaredRevisions.length === 1 ? declaredRevisions[0] : null, evaluatedModelRevisions: declaredRevisions, evaluatedRevisionUnresolved: unresolvedRevision, historical: Boolean(identity.context.historical) });
         result.values = [...new Set(result.scores.map(item => item.value))];
         result.value = result.values.length === 1 ? result.values[0] : null;
         result.status = result.values.length === 1 ? 'reported' : 'conflicting';
         const revisions = [...new Set(result.scores.flatMap(item => item.evaluatedModelRevisions))];
-        result.revisionStatus = revisions.length === 0 ? 'unreported' : result.scores.every(item => item.evaluatedModelRevisions.length === 1 && item.evaluatedModelRevision === record.report.revision) ? 'matches' : 'different-or-mixed';
+        result.revisionStatus = revisions.length === 0 ? 'unreported' : result.scores.every(item => !item.evaluatedRevisionUnresolved && item.evaluatedModelRevisions.length === 1 && item.evaluatedModelRevision === record.report.revision) ? 'matches' : 'different-or-mixed';
       }
     }
     return [...contexts.values()].sort((a, b) => a.label.localeCompare(b.label));
@@ -2573,10 +2645,19 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
   function markdownCell(value) {
     return String(value === null || value === undefined ? 'Unknown' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ').replace(/([\[\]\x60*_])/g, '\\$1');
   }
+  function parameterCountInfo(report) {
+    const parameters = report.parameters || {}, count = finite(parameters.total) ? parameters.total : null;
+    const source = typeof parameters.source === 'string' && parameters.source ? parameters.source : null;
+    if (count === null) return { count: null, basis: null, isProxy: null, source, summary: 'Parameter count unknown', description: 'No usable count supplied.' };
+    if (parameters.totalIsProxy === true || parameters.totalBasis === 'stored-tensor-proxy' || source === 'model-api.safetensors') return { count, basis: 'stored-tensor-proxy', isProxy: true, source, summary: formatNumber(count) + ' tensor elements (proxy)', description: 'Stored tensor-element proxy; unique or trainable parameter count is unverified.' };
+    if (parameters.totalBasis === 'reported-parameter-count' || parameters.totalIsProxy === false) return { count, basis: 'reported-parameter-count', isProxy: false, source, summary: formatNumber(count) + ' reported parameters', description: 'Reported parameter count; not independently verified.' };
+    return { count, basis: 'unknown', isProxy: null, source, summary: formatNumber(count) + ' parameters (basis unknown)', description: 'Count basis is not supplied; unique or trainable parameter semantics are unverified.' };
+  }
   function summaryRows(records, analyses = []) {
     return records.map((record, index) => {
       const report = record.report, result = analyses[index];
-      return { model: report.id, revision: report.revision || 'unresolved', source: record.sourceKind, pinned: report.pinned, architecture: report.architecture.name || report.architecture.modelType || 'Unknown', totalParameters: report.parameters.total ?? null, activeParameters: report.parameters.active ?? null, declaredContext: report.context.maxTokens ?? null, quantization: report.quantization.method || report.quantization.families?.join(', ') || 'Unknown', evidencePercent: report.completeness.percent ?? null, estimatedWeightGiB: finite(result?.weights?.estimatedBytes) ? result.weights.estimatedBytes / GiB : null, estimatedKVGiB: finite(result?.kv?.bytes) ? result.kv.bytes / GiB : null, estimatedTotalGiB: finite(result?.memory?.totalEstimatedBytes) ? result.memory.totalEstimatedBytes / GiB : null, budgetStatus: result?.status || 'not analyzed', license: reportedLicense(report) || 'Unknown', tags: record.tags.join(', '), notes: record.notes };
+      const allocation = allocatedWeightBytes(result), count = parameterCountInfo(report);
+      return { model: report.id, revision: report.revision || 'unresolved', source: record.sourceKind, pinned: report.pinned, architecture: report.architecture.name || report.architecture.modelType || 'Unknown', parameterCount: count.count, parameterCountBasis: count.basis, parameterCountIsProxy: count.isProxy, parameterCountSource: count.source, activeParameters: report.parameters.active ?? null, declaredContext: report.context.maxTokens ?? null, quantization: report.quantization.method || report.quantization.families?.join(', ') || 'Unknown', evidencePercent: report.completeness.percent ?? null, representationWeightGiB: finite(result?.weights?.estimatedBytes) ? result.weights.estimatedBytes / GiB : null, allocatedWeightGiB: finite(allocation) ? allocation / GiB : null, estimatedKVGiB: finite(result?.kv?.bytes) ? result.kv.bytes / GiB : null, estimatedTotalGiB: finite(result?.memory?.totalEstimatedBytes) ? result.memory.totalEstimatedBytes / GiB : null, budgetStatus: result?.status || 'not analyzed', license: reportedLicense(report) || 'Unknown', tags: record.tags.join(', '), notes: record.notes };
     });
   }
   function buildDossier(records, context = {}) {
@@ -2590,12 +2671,13 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
   }
   function exportMarkdown(dossier) {
     const rows = summaryRows(dossier.snapshots, dossier.analysis);
-    const lines = ['# ' + markdownCell(dossier.title), '', '**Created:** ' + markdownCell(dossier.createdAt), '', dossier.scope, '', '## Comparison', '', '| Model | Revision | Source | Architecture | Total parameters | Context | Evidence coverage | Estimated total GiB | Budget |', '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |'];
-    for (const row of rows) lines.push('| ' + [row.model, row.revision, row.source, row.architecture, row.totalParameters, row.declaredContext, row.evidencePercent === null ? null : row.evidencePercent + '%', row.estimatedTotalGiB === null ? null : row.estimatedTotalGiB.toFixed(3), row.budgetStatus].map(markdownCell).join(' | ') + ' |');
+    const lines = ['# ' + markdownCell(dossier.title), '', '**Created:** ' + markdownCell(dossier.createdAt), '', dossier.scope, '', '## Comparison', '', '| Model | Revision | Source | Architecture | Parameter count | Count basis | Context | Evidence coverage | Estimated total GiB | Budget |', '| --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: | --- |'];
+    for (const row of rows) lines.push('| ' + [row.model, row.revision, row.source, row.architecture, row.parameterCount, row.parameterCountBasis, row.declaredContext, row.evidencePercent === null ? null : row.evidencePercent + '%', row.estimatedTotalGiB === null ? null : row.estimatedTotalGiB.toFixed(3), row.budgetStatus].map(markdownCell).join(' | ') + ' |');
     const json = value => JSON.stringify(value, null, 2).replace(/~/g, '\\u007e');
     lines.push('', '## Estimator inputs', '', '~~~json', json({ hardware: dossier.hardware, options: dossier.options }), '~~~', '', '## Evidence and local notes');
     dossier.snapshots.forEach((record, index) => {
-      lines.push('', '### ' + markdownCell(record.report.id), '', '- Source revision: ' + markdownCell(record.report.revision || 'unresolved'), '- Acquired: ' + markdownCell(record.report.acquiredAt), '- Tags: ' + markdownCell(record.tags.join(', ') || 'none'), '- License metadata: ' + markdownCell(reportedLicense(record.report) || 'unknown'), '- Local notes: ' + markdownCell(record.notes || 'none'));
+      const count = parameterCountInfo(record.report);
+      lines.push('', '### ' + markdownCell(record.report.id), '', '- Source revision: ' + markdownCell(record.report.revision || 'unresolved'), '- Acquired: ' + markdownCell(record.report.acquiredAt), '- Parameter count: ' + markdownCell(count.summary), '- Count basis: ' + markdownCell(count.description), '- Count source: ' + markdownCell(count.source), '- Tags: ' + markdownCell(record.tags.join(', ') || 'none'), '- License metadata: ' + markdownCell(reportedLicense(record.report) || 'unknown'), '- Local notes: ' + markdownCell(record.notes || 'none'));
       for (const warning of record.report.warnings || []) lines.push('- Evidence warning: ' + markdownCell(warning));
       for (const warning of dossier.analysis[index]?.warnings || []) lines.push('- Estimate warning: ' + markdownCell(warning));
       for (const assumption of dossier.analysis[index]?.assumptions || []) lines.push('- Estimate assumption: ' + markdownCell(assumption));
@@ -2639,6 +2721,9 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     return value.toLocaleString(undefined, { maximumFractionDigits: 3 });
   }
   function formatGiB(value) { return finite(value) ? (value / GiB).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' GiB' : 'Unknown'; }
+  function allocatedWeightBytes(result) {
+    return result?.memory && Object.prototype.hasOwnProperty.call(result.memory, 'allocatedWeightBytes') ? result.memory.allocatedWeightBytes : result?.weights?.estimatedBytes;
+  }
   function compareHardwareScenarios(record, options, profiles, analyze) {
     if (!record || typeof analyze !== 'function') return [];
     return profiles.map(profile => {
@@ -2653,6 +2738,8 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
   function mount(container, bridge = {}) {
     if (!container || !container.ownerDocument) fail('A research workstation container is required.');
     const doc = container.ownerDocument;
+    const instanceId = 'dlw-instance-' + (++mountSequence);
+    let fieldSequence = 0;
     const win = doc.defaultView || (typeof globalThis !== 'undefined' ? globalThis : {});
     const deployment = bridge.deployment || win.DeeplinedDeployment;
     const intelligence = bridge.intelligence || win.DeeplinedIntelligence;
@@ -2682,7 +2769,14 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
     const badge = (label, tone = '') => el('span', 'dlw-badge' + (tone ? ' dlw-badge-' + tone : ''), label);
     const paragraph = (content, className = 'dlw-muted') => el('p', className, content);
     const labelField = (label, control, hint) => {
-      const wrap = el('label', 'dlw-field'); wrap.append(el('span', 'dlw-label', label), control); if (hint) wrap.append(el('small', 'dlw-muted', hint)); return wrap;
+      const wrap = el('div', 'dlw-field'), title = el('label', 'dlw-label', label);
+      const id = control.id || instanceId + '-field-' + (++fieldSequence);
+      control.id = id; title.htmlFor = id; wrap.append(title, control);
+      if (hint) {
+        const description = el('small', 'dlw-muted', hint); description.id = id + '-description';
+        control.setAttribute('aria-describedby', [control.getAttribute('aria-describedby'), description.id].filter(Boolean).join(' ')); wrap.append(description);
+      }
+      return wrap;
     };
     const select = (values, current, change) => {
       const node = el('select', 'dlw-select');
@@ -2773,10 +2867,11 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       addFilter('evidence', 'Evidence', [['known', 'At least 80% fields present'], ['missing', 'Missing fields'], ['conflicting', 'Conflicting fields']]);
       const license = input('text', localFilters.license || '', { placeholder: 'e.g. apache', maxlength: '100' });
       license.addEventListener('change', () => { localFilters.license = license.value; renderLibraryList(); }); controls.append(labelField('License text', license));
-      for (const [key, name] of [['minParams', 'Min parameters · B'], ['maxParams', 'Max parameters · B']]) {
+      for (const [key, name] of [['minParams', 'Min count · B'], ['maxParams', 'Max count · B']]) {
         const field = input('number', finite(localFilters[key]) ? localFilters[key] / 1e9 : '', { min: '0', max: '100000', step: '0.1', placeholder: 'Any' });
         field.addEventListener('change', () => { localFilters[key] = field.value === '' ? null : Number(field.value) * 1e9; renderLibraryList(); }); controls.append(labelField(name, field));
       }
+      controls.append(paragraph('Count filters include stored tensor proxies; inspect each snapshot’s count basis.'));
       const clear = button('Clear filters'); clear.addEventListener('click', () => { localFilters = {}; renderPanel(); }); controls.append(clear);
       advanced.append(controls); toolbar.append(advanced); refs.panel.append(toolbar);
       const split = el('div', 'dlw-library-layout'); refs.libraryList = el('div', 'dlw-library-list'); refs.libraryDetail = el('div', 'dlw-library-detail');
@@ -2800,7 +2895,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
         const open = button('', '', 'dlw-snapshot-open'); open.dataset.key = record.key;
         open.append(el('strong', '', record.report.id), el('span', 'dlw-muted', record.report.architecture.modelType || 'Architecture unknown'));
         const meta = el('div', 'dlw-snapshot-meta');
-        meta.append(el('span', '', formatNumber(record.report.parameters.total) + ' parameters'), el('span', '', finite(record.report.context.maxTokens) ? formatNumber(record.report.context.maxTokens) + ' context' : 'Context unknown'));
+        meta.append(el('span', '', parameterCountInfo(record.report).summary), el('span', '', finite(record.report.context.maxTokens) ? formatNumber(record.report.context.maxTokens) + ' context' : 'Context unknown'));
         const flags = el('div', 'dlw-tags');
         flags.append(badge(record.sourceKind === 'fixture' ? 'fixture' : record.report.pinned ? record.report.revision.slice(0, 8) : 'unresolved', record.sourceKind === 'fixture' ? 'warning' : ''));
         if (record.report.completeness.conflicting.length) flags.append(badge('conflicting', 'warning'));
@@ -2834,8 +2929,9 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       const meter = el('div', 'dlw-meter'); meter.setAttribute('role', 'img'); meter.setAttribute('aria-label', 'Evidence coverage ' + (finite(report.completeness.percent) ? pct + '%' : 'unknown'));
       const fill = el('span'); fill.style.width = pct + '%'; meter.append(fill);
       coverage.append(el('strong', '', finite(report.completeness.percent) ? pct.toFixed(0) + '% fields present' : 'Evidence coverage unknown'), meter, paragraph('Coverage describes available fields, not the correctness of model claims.')); refs.libraryDetail.append(coverage);
+      const count = parameterCountInfo(report);
       refs.libraryDetail.append(detailList([
-        ['Architecture', report.architecture.name || report.architecture.modelType], ['Attention', report.architecture.attentionType], ['Total parameters', formatNumber(report.parameters.total)], ['Active parameters', formatNumber(report.parameters.active)], ['Declared context', finite(report.context.maxTokens) ? formatNumber(report.context.maxTokens) + ' tokens' : null], ['Tokenizer limit', finite(report.context.tokenizerMaxTokens) ? formatNumber(report.context.tokenizerMaxTokens) + ' tokens' : null], ['Layers / KV heads', (report.architecture.numLayers ?? '?') + ' / ' + (report.architecture.kvHeads ?? '?')], ['Tokenizer', report.tokenizer.className], ['Chat template', report.tokenizer.chatTemplatePresent === true ? 'Reported' : report.tokenizer.chatTemplatePresent === false ? 'Not reported' : null], ['Weight families', report.quantization.families.join(', ') || report.quantization.method], ['License metadata', reportedLicense(report)], ['Acquired', report.acquiredAt]
+        ['Architecture', report.architecture.name || report.architecture.modelType], ['Attention', report.architecture.attentionType], ['Parameter count', count.summary], ['Count basis', count.description], ['Count source', count.source], ['Active parameters', formatNumber(report.parameters.active)], ['Declared context', finite(report.context.maxTokens) ? formatNumber(report.context.maxTokens) + ' tokens' : null], ['Tokenizer limit', finite(report.context.tokenizerMaxTokens) ? formatNumber(report.context.tokenizerMaxTokens) + ' tokens' : null], ['Layers / KV heads', (report.architecture.numLayers ?? '?') + ' / ' + (report.architecture.kvHeads ?? '?')], ['Tokenizer', report.tokenizer.className], ['Chat template', report.tokenizer.chatTemplatePresent === true ? 'Reported' : report.tokenizer.chatTemplatePresent === false ? 'Not reported' : null], ['Weight families', report.quantization.families.join(', ') || report.quantization.method], ['License metadata', reportedLicense(report)], ['Acquired', report.acquiredAt]
       ]));
       if (report.context.interpretation) refs.libraryDetail.append(paragraph(report.context.interpretation));
       const lineage = el('div', 'dlw-lineage');
@@ -2884,14 +2980,14 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       const rows = [
         ['Architecture', record => record.report.architecture.name || record.report.architecture.modelType],
         ['Attention / KV model', record => [record.report.architecture.attentionType, record.report.architecture.kvCacheKind].filter(Boolean).join(' / ')],
-        ['Total parameters', record => formatNumber(record.report.parameters.total)], ['Active parameters', record => formatNumber(record.report.parameters.active)],
+        ['Parameter count', record => parameterCountInfo(record.report).summary], ['Count basis', record => parameterCountInfo(record.report).description], ['Count source', record => parameterCountInfo(record.report).source], ['Active parameters', record => formatNumber(record.report.parameters.active)],
         ['Declared context', record => formatNumber(record.report.context.maxTokens)], ['Tokenizer class', record => record.report.tokenizer.className],
         ['Reported chat template', record => record.report.tokenizer.chatTemplatePresent === true ? 'Yes' : record.report.tokenizer.chatTemplatePresent === false ? 'No' : null],
         ['Weight formats', record => [...new Set(record.report.files.variants.map(item => item.format))].join(', ')],
         ['Quantization family', record => record.report.quantization.method || record.report.quantization.families.join(', ')], ['License metadata', record => reportedLicense(record.report)],
         ['Evidence coverage', record => finite(record.report.completeness.percent) ? record.report.completeness.percent + '% fields present' : null],
         ['Conflicting fields', record => record.report.completeness.conflicting.join(', ') || 'None reported'],
-        ['Weight estimate', (_, index) => formatGiB(analyses[index]?.weights?.estimatedBytes)], ['KV estimate', (_, index) => formatGiB(analyses[index]?.kv?.bytes)],
+        ['Allocated weight estimate', (_, index) => formatGiB(allocatedWeightBytes(analyses[index]))], ['KV estimate', (_, index) => formatGiB(analyses[index]?.kv?.bytes)],
         ['Total memory estimate', (_, index) => formatGiB(analyses[index]?.memory?.totalEstimatedBytes)], ['Assumed budget', (_, index) => analyses[index]?.label || analyses[index]?.status],
         ['Local notes', record => record.notes || '—']
       ];
@@ -2922,7 +3018,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
         for (const [key, title] of [['added', 'Added paths'], ['removed', 'Removed paths'], ['resized', 'Changed artifact sizes'], ['contentChanged', 'Changed content hashes']]) {
           const items = fileChanges[key] || [];
           if (!items.length) continue;
-          const labels = items.slice(0, 300).map(item => typeof item === 'string' ? item : item.path + ': ' + String(item.before ?? 'unknown') + ' → ' + String(item.after ?? 'unknown') + ' bytes');
+          const labels = items.slice(0, 300).map(item => typeof item === 'string' ? item : item.path + ': ' + String(item.before ?? 'unknown') + ' → ' + String(item.after ?? 'unknown') + (key === 'resized' ? ' bytes' : ''));
           const list = bulletList(labels); if (items.length > 300) list.append(el('li', '', 'Showing 300 of ' + items.length + ' changes. The dossier retains all observed changes.'));
           details.append(expandable(title + ' · ' + items.length, list));
         }
@@ -2938,6 +3034,8 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       if (!groups.some(group => group.key === activeBenchmark)) activeBenchmark = groups[0].key;
       const chooser = select(groups.map(group => [group.key, group.label]), activeBenchmark, value => { activeBenchmark = value; renderPanel(); }); section.append(labelField('Evaluation context', chooser));
       const group = groups.find(item => item.key === activeBenchmark);
+      const scales = group.scaleDescriptions.map(item => item.field + ': ' + (typeof item.value === 'string' ? item.value : JSON.stringify(item.value)));
+      section.append(paragraph('Reported scale / unit: ' + (scales.length ? scales.join(' · ') : 'not supplied; values are shown without conversion.')));
       section.append(paragraph(group.missingContext.length ? 'Context incomplete: ' + group.missingContext.join(', ') + '. Matching reported descriptors do not establish comparable evaluation conditions.' : 'No tracked context omissions detected. These publisher-reported results remain unverified.', group.missingContext.length ? 'dlw-warning-text' : 'dlw-muted'));
       const table = el('table', 'dlw-table'), head = el('thead'), hr = el('tr');
       for (const name of ['Snapshot', 'Reported score', 'Evidence state', 'Evaluated revision']) hr.append(el('th', '', name)); head.append(hr); table.append(head);
@@ -3050,7 +3148,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       }
       card.append(badge(result.label || result.status, result.status === 'over-budget' || result.status === 'invalid-input' ? 'danger' : result.status === 'indeterminate' ? 'warning' : 'accent'));
       const totals = el('div', 'dlw-metric-grid');
-      for (const [label, value] of [['Weights', result.weights?.estimatedBytes], ['KV cache', result.kv?.bytes], ['Runtime allowance', result.runtime?.overheadBytes], ['Total estimate', result.memory?.totalEstimatedBytes]]) { const box = el('div', 'dlw-metric'); box.append(el('span', 'dlw-muted', label), el('strong', '', formatGiB(value))); totals.append(box); }
+      for (const [label, value] of [['Allocated weights', allocatedWeightBytes(result)], ['KV cache', result.kv?.bytes], ['Runtime allowance', result.runtime?.overheadBytes], ['Total estimate', result.memory?.totalEstimatedBytes]]) { const box = el('div', 'dlw-metric'); box.append(el('span', 'dlw-muted', label), el('strong', '', formatGiB(value))); totals.append(box); }
       card.append(totals);
       const devices = result.memory?.devices || [];
       for (const device of devices) renderMemoryBar(card, device.name + ' · device ' + (device.index + 1), device);
@@ -3298,7 +3396,7 @@ const DEEPLINED_FIXTURES = {"schemaVersion":1,"title":"Deeplined reproducible me
       destroy() { destroyed = true; cancel(); container.removeEventListener('click', onAction); container.replaceChildren(); }
     };
   }
-  return Object.freeze({ SCHEMA_VERSION, STORAGE_KEY, LIMITS, stable, cloneSafe, validModelId, validPath, normalizeReport, createRecord, snapshotKey, initialState, validateWorkspace, storageAdapter, findCollection, upsertRecord, filterRecords, benchmarkContexts, benchmarkContextGaps, observedRevisionChanges, compareHardwareScenarios, pinnedFileURL, createDownloadPlan, csvCell, markdownCell, buildDossier, exportCSV, exportMarkdown, parseImport, summaryRows, mount });
+  return Object.freeze({ SCHEMA_VERSION, STORAGE_KEY, LIMITS, stable, cloneSafe, validModelId, validPath, normalizeReport, createRecord, snapshotKey, initialState, validateWorkspace, storageAdapter, findCollection, upsertRecord, filterRecords, benchmarkContexts, benchmarkContextGaps, observedRevisionChanges, compareHardwareScenarios, pinnedFileURL, createDownloadPlan, csvCell, markdownCell, parameterCountInfo, buildDossier, exportCSV, exportMarkdown, parseImport, summaryRows, mount });
 });
 
 /* Source: src/workstation-bridge.js */

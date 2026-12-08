@@ -69,10 +69,13 @@ async function capture(name) {
   });
   await check('local notes survive reload and untrusted markup remains text', async () => {
     const note = '<img id="research-xss" src=x onerror="window.__researchXSS=1"> | [unsafe](javascript:alert(1))';
-    await page.locator('#research-workstation').getByLabel('Local research notes', { exact: false }).fill(note);
+    const notes = page.locator('#research-workstation').getByLabel('Local research notes', { exact: true });
+    assert.equal(await notes.evaluate(control => control.labels?.[0]?.textContent), 'Local research notes');
+    assert.match(await notes.evaluate(control => document.getElementById(control.getAttribute('aria-describedby'))?.textContent || ''), /Stored in this browser/);
+    await notes.fill(note);
     await page.reload({ waitUntil: 'load' });
     assert.equal(await page.locator('#research-workstation .dlw-snapshot').count(), fixtureCount);
-    assert.equal(await page.locator('#research-workstation').getByLabel('Local research notes', { exact: false }).inputValue(), note);
+    assert.equal(await page.locator('#research-workstation').getByLabel('Local research notes', { exact: true }).inputValue(), note);
     assert.equal(await page.locator('#research-xss').count(), 0);
     assert.equal(await page.evaluate(() => window.__researchXSS || 0), 0);
   });
@@ -99,6 +102,9 @@ async function capture(name) {
   await check('hardware controls recompute independent Tesla devices and CPU-only placement', async () => {
     await page.locator('#dlw-tab-deployment').click();
     assert.ok(await page.locator('#research-workstation .dlw-analysis-card').count() >= 2);
+    const profile = page.locator('#research-workstation').getByRole('combobox', { name: 'Hardware profile', exact: true });
+    assert.equal(await profile.count(), 1, 'Select option text must not become part of the accessible field name.');
+    assert.equal(await profile.evaluate(control => control.labels?.[0]?.textContent), 'Hardware profile');
     await page.locator('#research-workstation').getByLabel('Hardware profile', { exact: true }).selectOption('tesla-k80-6x12');
     await page.locator('#research-workstation .dlw-scenario-controls summary').filter({ hasText: 'Offloading & overhead assumptions' }).click();
     await page.locator('#research-workstation').getByLabel('Device allocation', { exact: true }).selectOption('layer-split');

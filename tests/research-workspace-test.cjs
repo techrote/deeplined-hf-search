@@ -51,7 +51,7 @@ test('normalization does not mutate supplied evidence', () => {
 });
 test('unavailable numerical evidence remains null rather than zero', () => {
   const rows = R.summaryRows([record({ parameters: { total: null, active: null }, context: { maxTokens: null } })]);
-  assert.equal(rows[0].totalParameters, null);
+  assert.equal(rows[0].parameterCount, null);
   assert.equal(rows[0].declaredContext, null);
   assert.equal(rows[0].estimatedTotalGiB, null);
 });
@@ -379,7 +379,7 @@ test('comparative hardware scenarios preserve model inputs and separate CPU plac
   assert.equal(options.gpuOffloadPercent, 75);
 });
 test('context v2 groups matching settings while retaining distinct evaluated model revisions', () => {
-  const make = (revision, run) => score(0.5, { contextSchemaVersion: 2, evaluatedModelRevision: revision, provenance: { result: { run_id: run } }, evaluationSettings: { result: { precision: 'bf16', num_fewshot: 0, harness: 'explicit-v1', prompt_template: 'plain' } } });
+  const make = (revision, run) => score(0.5, { contextSchemaVersion: 2, scale: 'unitless fraction (synthetic test)', evaluatedModelRevision: revision, provenance: { result: { run_id: run } }, evaluationSettings: { result: { precision: 'bf16', num_fewshot: 0, harness: 'explicit-v1', prompt_template: 'plain' } } });
   const a = record({ benchmarks: [make(SHA_A, 'a')] }), b = R.createRecord(report('other/Model', SHA_B, { benchmarks: [make(SHA_B, 'b')] }));
   const groups = R.benchmarkContexts([a, b]);
   assert.equal(groups.length, 1);
@@ -399,4 +399,107 @@ test('conflicting evaluated revision arrays remain uncertain', () => {
   const entry = record({ benchmarks: [a] }), group = R.benchmarkContexts([entry])[0];
   assert.equal(group.models[entry.key].revisionStatus, 'different-or-mixed');
   assert.equal(group.models[entry.key].scores[0].evaluatedModelRevisions.length, 2);
+});
+test('malformed nested report fields cannot break collection rendering through coercion', () => {
+  for (const [section, field] of [['architecture', 'modelType'], ['architecture', 'name'], ['context', 'interpretation'], ['tokenizer', 'className'], ['quantization', 'method']]) {
+    const input = report(); input[section][field] = { toString: 'not callable' };
+    assert.throws(() => R.createRecord(input), /expected string/);
+  }
+  const input = report(); input.parameters.total = '7 billion';
+  assert.throws(() => R.createRecord(input), /expected number/);
+  const evidence = report(); evidence.evidence = [{ field: 'parameters.total', source: { toString: null }, value: 1 }];
+  assert.throws(() => R.createRecord(evidence), /expected string/);
+});
+test('malformed imported variant labels and duplicate IDs are rejected atomically', () => {
+  const input = report(); input.files.variants[0].label = { toString: 'bad' };
+  assert.throws(() => R.createRecord(input), /expected string/);
+  const duplicate = report(); duplicate.files.variants[1].id = duplicate.files.variants[0].id;
+  assert.throws(() => R.createRecord(duplicate), /unique/);
+});
+test('long but bounded selected variant identities survive a dossier round trip', () => {
+  const input = report(), id = 'nested-'.repeat(100);
+  input.files.variants[0].id = id;
+  const entry = R.createRecord(input, { selectedVariantId: id });
+  const dossier = R.buildDossier([entry]);
+  assert.equal(dossier.snapshots[0].selectedVariantId, id);
+  assert.equal(R.parseImport(JSON.stringify(dossier)).collections[0].entries[0].selectedVariantId, id);
+});
+test('headline allocation estimates retain host expansion and do not turn unknown allocation into raw weights', () => {
+  const entry = record();
+  const expanded = R.summaryRows([entry], [{ weights: { estimatedBytes: 1073741824 }, memory: { allocatedWeightBytes: 4294967296, totalEstimatedBytes: 6000000000 } }])[0];
+  assert.equal(expanded.representationWeightGiB, 1);
+  assert.equal(expanded.allocatedWeightGiB, 4);
+  const unknown = R.summaryRows([entry], [{ weights: { estimatedBytes: 1073741824 }, memory: { allocatedWeightBytes: null } }])[0];
+  assert.equal(unknown.allocatedWeightGiB, null);
+});
+test('invalid and missing evaluated revision declarations cannot disappear into a matching SHA', () => {
+  for (const declarations of [[SHA_A, null], [SHA_A, 'main'], [SHA_A, 42]]) {
+    const item = score(1, { contextSchemaVersion: 2, evaluatedModelRevision: null, evaluatedModelRevisions: declarations });
+    const entry = record({ benchmarks: [item] }), value = R.benchmarkContexts([entry])[0].models[entry.key];
+    assert.equal(value.revisionStatus, 'different-or-mixed');
+    assert.equal(value.scores[0].evaluatedRevisionUnresolved, true);
+  }
+  const legacy = record({ benchmarks: [score(1, { contextSchemaVersion: 2, evaluatedModelRevision: SHA_A })] });
+  assert.equal(R.benchmarkContexts([legacy])[0].models[legacy.key].revisionStatus, 'matches');
+});
+test('generic benchmark contexts expose unknown metric scale instead of guessing normalization', () => {
+  const unknown = R.benchmarkContexts([record({ benchmarks: [score(0.5)] })])[0];
+  assert.ok(unknown.missingContext.includes('metric scale/unit'));
+  const explicit = R.benchmarkContexts([record({ benchmarks: [score(50, { metric: { type: 'accuracy', unit: 'percent' } })] })])[0];
+  assert.ok(!explicit.missingContext.includes('metric scale/unit'));
+});
+test('nested and structured benchmark scale descriptions survive compact display without conversion', () => {
+  const cases = [
+    [{ evaluationSettings: { result: { unit: '%' } } }, { field: 'evaluationSettings.result.unit', value: '%' }],
+    [{ evaluationSettings: { entry: { units: 'points' } } }, { field: 'evaluationSettings.entry.units', value: 'points' }],
+    [{ evaluationSettings: { metric: { scale: { minimum: 0, maximum: 1 } } } }, { field: 'evaluationSettings.metric.scale', value: { minimum: 0, maximum: 1 } }],
+    [{ scale: [0, 100] }, { field: 'scale', value: [0, 100] }]
+  ];
+  for (const [context, expected] of cases) {
+    const group = R.benchmarkContexts([record({ benchmarks: [score(0.5, context)] })])[0];
+    assert.deepEqual(group.scaleDescriptions, [expected]);
+    assert.ok(!group.missingContext.includes('metric scale/unit'));
+  }
+});
+test('stored tensor counts remain numerically available with a visible parameter-proxy qualification', () => {
+  const count = 137022720;
+  for (const parameters of [
+    { total: count, totalBasis: 'stored-tensor-proxy', totalIsProxy: true },
+    { total: count, source: 'model-api.safetensors' },
+    { total: count, totalBasis: 'reported-parameter-count', totalIsProxy: false, source: 'model-api.safetensors' }
+  ]) {
+    const entry = record({ parameters }), info = R.parameterCountInfo(entry.report);
+    assert.equal(info.count, count);
+    assert.equal(info.basis, 'stored-tensor-proxy');
+    assert.equal(info.isProxy, true);
+    assert.match(info.summary, /tensor elements \(proxy\)/);
+    assert.match(info.description, /unique or trainable parameter count is unverified/);
+    assert.equal(R.filterRecords([entry], { minParams: 137000000, maxParams: 138000000 }).length, 1);
+    const row = R.summaryRows([entry])[0];
+    assert.equal(row.parameterCount, count);
+    assert.equal(row.parameterCountBasis, 'stored-tensor-proxy');
+    assert.equal(row.parameterCountIsProxy, true);
+    const dossier = R.buildDossier([entry]);
+    assert.match(R.exportCSV(dossier), /"parameterCountBasis"/);
+    assert.match(R.exportCSV(dossier), /"137022720","stored-tensor-proxy","true"/);
+    assert.match(R.exportMarkdown(dossier), /Count basis/);
+    assert.match(R.exportMarkdown(dossier), /Stored tensor-element proxy/);
+    assert.equal(dossier.snapshots[0].report.parameters.total, count);
+  }
+});
+test('reported, unavailable and unknown parameter-count bases remain distinct', () => {
+  const reported = R.parameterCountInfo({ parameters: { total: 124000000, totalBasis: 'reported-parameter-count', totalIsProxy: false, source: 'config.json.num_parameters' } });
+  assert.equal(reported.isProxy, false);
+  assert.match(reported.summary, /reported parameters/);
+  assert.equal(reported.source, 'config.json.num_parameters');
+  const unknownBasis = R.parameterCountInfo({ parameters: { total: 124000000 } });
+  assert.equal(unknownBasis.isProxy, null);
+  assert.equal(unknownBasis.basis, 'unknown');
+  assert.match(unknownBasis.summary, /basis unknown/);
+  const unavailable = R.parameterCountInfo({ parameters: { total: null, totalBasis: 'stored-tensor-proxy', totalIsProxy: true } });
+  assert.equal(unavailable.count, null);
+  assert.equal(unavailable.isProxy, null);
+  assert.equal(unavailable.summary, 'Parameter count unknown');
+  assert.throws(() => record({ parameters: { total: 1, totalIsProxy: 'false' } }), /parameters.totalIsProxy/);
+  assert.throws(() => record({ parameters: { total: 1, totalBasis: {} } }), /parameters.totalBasis/);
 });

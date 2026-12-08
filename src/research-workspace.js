@@ -11,6 +11,7 @@
   const MODEL_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}\/[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
   const DENIED_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
   const GiB = 1073741824;
+  let mountSequence = 0;
   function fail(message) { throw new Error(message); }
   function text(value, max = 1000) { return typeof value === 'string' ? value.slice(0, max) : ''; }
   function finite(value) { return typeof value === 'number' && Number.isFinite(value); }
@@ -53,6 +54,12 @@
     const list = typeof value === 'string' ? value.split(',') : Array.isArray(value) ? value : [];
     return [...new Set(list.filter(item => typeof item === 'string').map(item => item.trim().slice(0, 40)).filter(Boolean))].slice(0, LIMITS.tags);
   }
+  function requireFieldTypes(object, fields, type, prefix) {
+    for (const key of fields) {
+      const value = object[key];
+      if (value !== null && value !== undefined && typeof value !== type) fail('Invalid ' + prefix + '.' + key + ': expected ' + type + ' or unknown.');
+    }
+  }
   function normalizeReport(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) fail('A model evidence report is required.');
     const report = cloneSafe(input);
@@ -62,6 +69,18 @@
     report.revision = report.revision && SHA.test(report.revision) ? report.revision.toLowerCase() : report.revision || null;
     report.pinned = Boolean(report.pinned && SHA.test(report.revision || ''));
     for (const field of ['architecture', 'parameters', 'context', 'tokenizer', 'quantization', 'lineage', 'files', 'completeness']) if (!report[field] || typeof report[field] !== 'object' || Array.isArray(report[field])) report[field] = {};
+    requireFieldTypes(report, ['acquiredAt', 'sourceKind'], 'string', 'report');
+    requireFieldTypes(report.architecture, ['name', 'modelType', 'kind', 'attentionType', 'kvCacheKind', 'dtype'], 'string', 'architecture');
+    requireFieldTypes(report.architecture, ['numLayers', 'hiddenSize', 'attentionHeads', 'kvHeads', 'headDim'], 'number', 'architecture');
+    requireFieldTypes(report.parameters, ['total', 'active', 'storedTensorElements', 'adapterParameters'], 'number', 'parameters');
+    requireFieldTypes(report.parameters, ['scope', 'source', 'totalBasis'], 'string', 'parameters');
+    requireFieldTypes(report.parameters, ['totalIsProxy'], 'boolean', 'parameters');
+    requireFieldTypes(report.context, ['maxTokens', 'tokenizerMaxTokens'], 'number', 'context');
+    requireFieldTypes(report.context, ['interpretation'], 'string', 'context');
+    requireFieldTypes(report.tokenizer, ['className'], 'string', 'tokenizer');
+    requireFieldTypes(report.tokenizer, ['chatTemplatePresent'], 'boolean', 'tokenizer');
+    requireFieldTypes(report.quantization, ['method'], 'string', 'quantization');
+    requireFieldTypes(report.lineage, ['interpretation'], 'string', 'lineage');
     for (const field of ['evidence', 'warnings', 'benchmarks']) if (!Array.isArray(report[field])) report[field] = [];
     if (report.benchmarks.length > LIMITS.benchmarks) fail('A report exceeds the benchmark limit.');
     report.warnings = report.warnings.filter(item => typeof item === 'string').map(item => item.slice(0, 2000));
@@ -88,7 +107,11 @@
       report.warnings.push(manifestRejected + ' invalid or duplicate manifest entries were rejected; manifest completeness is unverified.');
     }
     const variants = Array.isArray(report.files.variants) ? report.files.variants : [];
+    const variantIds = new Set();
     report.files.variants = variants.filter(variant => variant && typeof variant.id === 'string' && Array.isArray(variant.files)).map(variant => {
+      if (!variant.id || variant.id.length > 2048 || variantIds.has(variant.id)) fail('Weight variant IDs must be unique nonempty strings of at most 2048 characters.');
+      variantIds.add(variant.id);
+      requireFieldTypes(variant, ['label', 'format', 'role', 'evidenceStatus'], 'string', 'weight variant');
       const files = [...new Set(variant.files.filter(path => validPath(path) && entryMap.has(path)))];
       const dropped = files.length !== variant.files.length;
       const knownBytes = files.reduce((sum, path) => sum + (entryMap.get(path).size || 0), 0);
@@ -101,9 +124,12 @@
       if (compromised) report.warnings.push('Variant ' + variant.id + ': inconsistent membership or byte totals; complete model size is unavailable.');
       return { ...variant, files, knownBytes, bytes: !compromised && allKnown ? knownBytes : null, complete: compromised ? false : variant.complete, evidenceStatus: declaredConflict ? 'conflicting' : variant.evidenceStatus, notes };
     });
+    report.quantization.variants = report.files.variants;
     report.benchmarks = report.benchmarks.filter(score => score && finite(score.value) && typeof score.context === 'string' && score.context.length <= 20000 && typeof score.label === 'string').map(score => ({ ...score, label: score.label.slice(0, 500), sourceURL: safeURL(score.sourceURL) || '' }));
+    for (const item of report.evidence) if (item && typeof item === 'object') requireFieldTypes(item, ['field', 'status', 'source', 'path', 'note', 'url'], 'string', 'evidence');
     for (const field of ['missing', 'conflicting', 'unverified']) report.completeness[field] = Array.isArray(report.completeness[field]) ? report.completeness[field].filter(item => typeof item === 'string') : [];
     report.lineage.parents = Array.isArray(report.lineage.parents) ? report.lineage.parents.filter(item => item && typeof item === 'object') : [];
+    for (const parent of report.lineage.parents) requireFieldTypes(parent, ['id', 'relation', 'revision', 'source', 'evidenceStatus'], 'string', 'lineage parent');
     report.quantization.families = Array.isArray(report.quantization.families) ? report.quantization.families.filter(item => typeof item === 'string') : [];
     return report;
   }
@@ -113,7 +139,7 @@
     const now = typeof options.now === 'string' ? options.now : new Date().toISOString();
     const fixture = normalized.sourceKind === 'fixture' || Boolean(normalized.fixture) || options.sourceKind === 'fixture';
     const sourceKind = fixture ? 'fixture' : options.imported || normalized.sourceKind === 'imported' || options.sourceKind === 'imported' ? 'imported' : 'live';
-    return { key: snapshotKey(normalized), report: normalized, sourceKind, imported: Boolean(options.imported), pinQualified: sourceKind === 'live' && normalized.pinned, notes: text(options.notes, LIMITS.notes), tags: normalizeTags(options.tags), addedAt: text(options.addedAt, 80) || now, updatedAt: now, selectedVariantId: text(options.selectedVariantId, 300) };
+    return { key: snapshotKey(normalized), report: normalized, sourceKind, imported: Boolean(options.imported), pinQualified: sourceKind === 'live' && normalized.pinned, notes: text(options.notes, LIMITS.notes), tags: normalizeTags(options.tags), addedAt: text(options.addedAt, 80) || now, updatedAt: now, selectedVariantId: text(options.selectedVariantId, 2048) };
   }
   function emptyCollection(title = 'Local research') {
     return { id: 'collection-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), title: text(title, 80).trim() || 'Untitled collection', entries: [] };
@@ -236,6 +262,18 @@
       return { key: stable(descriptor), descriptor, context };
     } catch { return null; }
   }
+  function benchmarkSettingScopes(descriptor) {
+    return [['', descriptor], ['metric', descriptor.metric], ['evaluationSettings.entry', descriptor.evaluationSettings?.entry], ['evaluationSettings.result', descriptor.evaluationSettings?.result], ['evaluationSettings.metric', descriptor.evaluationSettings?.metric]].filter(([, scope]) => scope && typeof scope === 'object');
+  }
+  function benchmarkScaleDescriptions(descriptor) {
+    const values = [];
+    for (const [path, scope] of benchmarkSettingScopes(descriptor)) {
+      for (const key of ['scale', 'unit', 'units']) {
+        if (scope[key] !== undefined && scope[key] !== null && scope[key] !== '') values.push({ field: path ? path + '.' + key : key, value: scope[key] });
+      }
+    }
+    return values;
+  }
   function benchmarkContextGaps(descriptor) {
     if (descriptor.version === 'Open LLM Leaderboard v2') {
       const missing = [];
@@ -245,8 +283,8 @@
       if (!descriptor.scale) missing.push('metric scale');
       return missing;
     }
-    const dataset = descriptor.dataset || {}, metric = descriptor.metric || {};
-    const scopes = [descriptor, metric, descriptor.evaluationSettings?.entry, descriptor.evaluationSettings?.result, descriptor.evaluationSettings?.metric].filter(value => value && typeof value === 'object');
+    const dataset = descriptor.dataset || {};
+    const scopes = benchmarkSettingScopes(descriptor).map(([, scope]) => scope);
     const has = names => scopes.some(scope => names.some(name => scope[name] !== undefined && scope[name] !== null && scope[name] !== ''));
     const missing = [];
     if (!dataset.split) missing.push('dataset split');
@@ -256,6 +294,7 @@
     if (!has(['harness', 'harnessVersion', 'harness_version', 'evaluation_harness'])) missing.push('harness/version');
     if (!has(['prompt', 'promptTemplate', 'prompt_template', 'chat_template'])) missing.push('prompt setup');
     if (!has(['fewShot', 'few_shot', 'num_fewshot', 'n_shots', 'shots'])) missing.push('few-shot setting');
+    if (!benchmarkScaleDescriptions(descriptor).length) missing.push('metric scale/unit');
     return missing;
   }
   function benchmarkContexts(records) {
@@ -263,17 +302,21 @@
     for (const record of records) {
       for (const score of record.report.benchmarks || []) {
         const identity = benchmarkDescriptor(score); if (!identity) continue;
-        if (!contexts.has(identity.key)) contexts.set(identity.key, { key: identity.key, label: score.label, descriptor: identity.descriptor, missingContext: benchmarkContextGaps(identity.descriptor), models: {} });
+        if (!contexts.has(identity.key)) contexts.set(identity.key, { key: identity.key, label: score.label, descriptor: identity.descriptor, scaleDescriptions: benchmarkScaleDescriptions(identity.descriptor), missingContext: benchmarkContextGaps(identity.descriptor), models: {} });
         const group = contexts.get(identity.key);
         if (!group.models[record.key]) group.models[record.key] = { scores: [], values: [], value: null, status: 'missing', revisionStatus: 'unreported' };
         const result = group.models[record.key];
-        const declaredRevisions = [...new Set([identity.context.evaluatedModelRevision, ...(Array.isArray(identity.context.evaluatedModelRevisions) ? identity.context.evaluatedModelRevisions : [])].filter(value => typeof value === 'string' && SHA.test(value)).map(value => value.toLowerCase()))];
-        result.scores.push({ ...score, evaluatedModelRevision: declaredRevisions.length === 1 ? declaredRevisions[0] : null, evaluatedModelRevisions: declaredRevisions, historical: Boolean(identity.context.historical) });
+        const rawRevisions = Array.isArray(identity.context.evaluatedModelRevisions) ? identity.context.evaluatedModelRevisions.slice() : [];
+        if (identity.context.evaluatedModelRevisions !== undefined && !Array.isArray(identity.context.evaluatedModelRevisions)) rawRevisions.push(identity.context.evaluatedModelRevisions);
+        if (identity.context.evaluatedModelRevision !== null && identity.context.evaluatedModelRevision !== undefined && identity.context.evaluatedModelRevision !== '') rawRevisions.push(identity.context.evaluatedModelRevision);
+        const unresolvedRevision = rawRevisions.length === 0 || rawRevisions.some(value => typeof value !== 'string' || !SHA.test(value));
+        const declaredRevisions = [...new Set(rawRevisions.filter(value => typeof value === 'string' && SHA.test(value)).map(value => value.toLowerCase()))];
+        result.scores.push({ ...score, evaluatedModelRevision: declaredRevisions.length === 1 ? declaredRevisions[0] : null, evaluatedModelRevisions: declaredRevisions, evaluatedRevisionUnresolved: unresolvedRevision, historical: Boolean(identity.context.historical) });
         result.values = [...new Set(result.scores.map(item => item.value))];
         result.value = result.values.length === 1 ? result.values[0] : null;
         result.status = result.values.length === 1 ? 'reported' : 'conflicting';
         const revisions = [...new Set(result.scores.flatMap(item => item.evaluatedModelRevisions))];
-        result.revisionStatus = revisions.length === 0 ? 'unreported' : result.scores.every(item => item.evaluatedModelRevisions.length === 1 && item.evaluatedModelRevision === record.report.revision) ? 'matches' : 'different-or-mixed';
+        result.revisionStatus = revisions.length === 0 ? 'unreported' : result.scores.every(item => !item.evaluatedRevisionUnresolved && item.evaluatedModelRevisions.length === 1 && item.evaluatedModelRevision === record.report.revision) ? 'matches' : 'different-or-mixed';
       }
     }
     return [...contexts.values()].sort((a, b) => a.label.localeCompare(b.label));
@@ -337,10 +380,19 @@
   function markdownCell(value) {
     return String(value === null || value === undefined ? 'Unknown' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ').replace(/([\[\]\x60*_])/g, '\\$1');
   }
+  function parameterCountInfo(report) {
+    const parameters = report.parameters || {}, count = finite(parameters.total) ? parameters.total : null;
+    const source = typeof parameters.source === 'string' && parameters.source ? parameters.source : null;
+    if (count === null) return { count: null, basis: null, isProxy: null, source, summary: 'Parameter count unknown', description: 'No usable count supplied.' };
+    if (parameters.totalIsProxy === true || parameters.totalBasis === 'stored-tensor-proxy' || source === 'model-api.safetensors') return { count, basis: 'stored-tensor-proxy', isProxy: true, source, summary: formatNumber(count) + ' tensor elements (proxy)', description: 'Stored tensor-element proxy; unique or trainable parameter count is unverified.' };
+    if (parameters.totalBasis === 'reported-parameter-count' || parameters.totalIsProxy === false) return { count, basis: 'reported-parameter-count', isProxy: false, source, summary: formatNumber(count) + ' reported parameters', description: 'Reported parameter count; not independently verified.' };
+    return { count, basis: 'unknown', isProxy: null, source, summary: formatNumber(count) + ' parameters (basis unknown)', description: 'Count basis is not supplied; unique or trainable parameter semantics are unverified.' };
+  }
   function summaryRows(records, analyses = []) {
     return records.map((record, index) => {
       const report = record.report, result = analyses[index];
-      return { model: report.id, revision: report.revision || 'unresolved', source: record.sourceKind, pinned: report.pinned, architecture: report.architecture.name || report.architecture.modelType || 'Unknown', totalParameters: report.parameters.total ?? null, activeParameters: report.parameters.active ?? null, declaredContext: report.context.maxTokens ?? null, quantization: report.quantization.method || report.quantization.families?.join(', ') || 'Unknown', evidencePercent: report.completeness.percent ?? null, estimatedWeightGiB: finite(result?.weights?.estimatedBytes) ? result.weights.estimatedBytes / GiB : null, estimatedKVGiB: finite(result?.kv?.bytes) ? result.kv.bytes / GiB : null, estimatedTotalGiB: finite(result?.memory?.totalEstimatedBytes) ? result.memory.totalEstimatedBytes / GiB : null, budgetStatus: result?.status || 'not analyzed', license: reportedLicense(report) || 'Unknown', tags: record.tags.join(', '), notes: record.notes };
+      const allocation = allocatedWeightBytes(result), count = parameterCountInfo(report);
+      return { model: report.id, revision: report.revision || 'unresolved', source: record.sourceKind, pinned: report.pinned, architecture: report.architecture.name || report.architecture.modelType || 'Unknown', parameterCount: count.count, parameterCountBasis: count.basis, parameterCountIsProxy: count.isProxy, parameterCountSource: count.source, activeParameters: report.parameters.active ?? null, declaredContext: report.context.maxTokens ?? null, quantization: report.quantization.method || report.quantization.families?.join(', ') || 'Unknown', evidencePercent: report.completeness.percent ?? null, representationWeightGiB: finite(result?.weights?.estimatedBytes) ? result.weights.estimatedBytes / GiB : null, allocatedWeightGiB: finite(allocation) ? allocation / GiB : null, estimatedKVGiB: finite(result?.kv?.bytes) ? result.kv.bytes / GiB : null, estimatedTotalGiB: finite(result?.memory?.totalEstimatedBytes) ? result.memory.totalEstimatedBytes / GiB : null, budgetStatus: result?.status || 'not analyzed', license: reportedLicense(report) || 'Unknown', tags: record.tags.join(', '), notes: record.notes };
     });
   }
   function buildDossier(records, context = {}) {
@@ -354,12 +406,13 @@
   }
   function exportMarkdown(dossier) {
     const rows = summaryRows(dossier.snapshots, dossier.analysis);
-    const lines = ['# ' + markdownCell(dossier.title), '', '**Created:** ' + markdownCell(dossier.createdAt), '', dossier.scope, '', '## Comparison', '', '| Model | Revision | Source | Architecture | Total parameters | Context | Evidence coverage | Estimated total GiB | Budget |', '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |'];
-    for (const row of rows) lines.push('| ' + [row.model, row.revision, row.source, row.architecture, row.totalParameters, row.declaredContext, row.evidencePercent === null ? null : row.evidencePercent + '%', row.estimatedTotalGiB === null ? null : row.estimatedTotalGiB.toFixed(3), row.budgetStatus].map(markdownCell).join(' | ') + ' |');
+    const lines = ['# ' + markdownCell(dossier.title), '', '**Created:** ' + markdownCell(dossier.createdAt), '', dossier.scope, '', '## Comparison', '', '| Model | Revision | Source | Architecture | Parameter count | Count basis | Context | Evidence coverage | Estimated total GiB | Budget |', '| --- | --- | --- | --- | ---: | --- | ---: | ---: | ---: | --- |'];
+    for (const row of rows) lines.push('| ' + [row.model, row.revision, row.source, row.architecture, row.parameterCount, row.parameterCountBasis, row.declaredContext, row.evidencePercent === null ? null : row.evidencePercent + '%', row.estimatedTotalGiB === null ? null : row.estimatedTotalGiB.toFixed(3), row.budgetStatus].map(markdownCell).join(' | ') + ' |');
     const json = value => JSON.stringify(value, null, 2).replace(/~/g, '\\u007e');
     lines.push('', '## Estimator inputs', '', '~~~json', json({ hardware: dossier.hardware, options: dossier.options }), '~~~', '', '## Evidence and local notes');
     dossier.snapshots.forEach((record, index) => {
-      lines.push('', '### ' + markdownCell(record.report.id), '', '- Source revision: ' + markdownCell(record.report.revision || 'unresolved'), '- Acquired: ' + markdownCell(record.report.acquiredAt), '- Tags: ' + markdownCell(record.tags.join(', ') || 'none'), '- License metadata: ' + markdownCell(reportedLicense(record.report) || 'unknown'), '- Local notes: ' + markdownCell(record.notes || 'none'));
+      const count = parameterCountInfo(record.report);
+      lines.push('', '### ' + markdownCell(record.report.id), '', '- Source revision: ' + markdownCell(record.report.revision || 'unresolved'), '- Acquired: ' + markdownCell(record.report.acquiredAt), '- Parameter count: ' + markdownCell(count.summary), '- Count basis: ' + markdownCell(count.description), '- Count source: ' + markdownCell(count.source), '- Tags: ' + markdownCell(record.tags.join(', ') || 'none'), '- License metadata: ' + markdownCell(reportedLicense(record.report) || 'unknown'), '- Local notes: ' + markdownCell(record.notes || 'none'));
       for (const warning of record.report.warnings || []) lines.push('- Evidence warning: ' + markdownCell(warning));
       for (const warning of dossier.analysis[index]?.warnings || []) lines.push('- Estimate warning: ' + markdownCell(warning));
       for (const assumption of dossier.analysis[index]?.assumptions || []) lines.push('- Estimate assumption: ' + markdownCell(assumption));
@@ -403,6 +456,9 @@
     return value.toLocaleString(undefined, { maximumFractionDigits: 3 });
   }
   function formatGiB(value) { return finite(value) ? (value / GiB).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' GiB' : 'Unknown'; }
+  function allocatedWeightBytes(result) {
+    return result?.memory && Object.prototype.hasOwnProperty.call(result.memory, 'allocatedWeightBytes') ? result.memory.allocatedWeightBytes : result?.weights?.estimatedBytes;
+  }
   function compareHardwareScenarios(record, options, profiles, analyze) {
     if (!record || typeof analyze !== 'function') return [];
     return profiles.map(profile => {
@@ -417,6 +473,8 @@
   function mount(container, bridge = {}) {
     if (!container || !container.ownerDocument) fail('A research workstation container is required.');
     const doc = container.ownerDocument;
+    const instanceId = 'dlw-instance-' + (++mountSequence);
+    let fieldSequence = 0;
     const win = doc.defaultView || (typeof globalThis !== 'undefined' ? globalThis : {});
     const deployment = bridge.deployment || win.DeeplinedDeployment;
     const intelligence = bridge.intelligence || win.DeeplinedIntelligence;
@@ -446,7 +504,14 @@
     const badge = (label, tone = '') => el('span', 'dlw-badge' + (tone ? ' dlw-badge-' + tone : ''), label);
     const paragraph = (content, className = 'dlw-muted') => el('p', className, content);
     const labelField = (label, control, hint) => {
-      const wrap = el('label', 'dlw-field'); wrap.append(el('span', 'dlw-label', label), control); if (hint) wrap.append(el('small', 'dlw-muted', hint)); return wrap;
+      const wrap = el('div', 'dlw-field'), title = el('label', 'dlw-label', label);
+      const id = control.id || instanceId + '-field-' + (++fieldSequence);
+      control.id = id; title.htmlFor = id; wrap.append(title, control);
+      if (hint) {
+        const description = el('small', 'dlw-muted', hint); description.id = id + '-description';
+        control.setAttribute('aria-describedby', [control.getAttribute('aria-describedby'), description.id].filter(Boolean).join(' ')); wrap.append(description);
+      }
+      return wrap;
     };
     const select = (values, current, change) => {
       const node = el('select', 'dlw-select');
@@ -537,10 +602,11 @@
       addFilter('evidence', 'Evidence', [['known', 'At least 80% fields present'], ['missing', 'Missing fields'], ['conflicting', 'Conflicting fields']]);
       const license = input('text', localFilters.license || '', { placeholder: 'e.g. apache', maxlength: '100' });
       license.addEventListener('change', () => { localFilters.license = license.value; renderLibraryList(); }); controls.append(labelField('License text', license));
-      for (const [key, name] of [['minParams', 'Min parameters · B'], ['maxParams', 'Max parameters · B']]) {
+      for (const [key, name] of [['minParams', 'Min count · B'], ['maxParams', 'Max count · B']]) {
         const field = input('number', finite(localFilters[key]) ? localFilters[key] / 1e9 : '', { min: '0', max: '100000', step: '0.1', placeholder: 'Any' });
         field.addEventListener('change', () => { localFilters[key] = field.value === '' ? null : Number(field.value) * 1e9; renderLibraryList(); }); controls.append(labelField(name, field));
       }
+      controls.append(paragraph('Count filters include stored tensor proxies; inspect each snapshot’s count basis.'));
       const clear = button('Clear filters'); clear.addEventListener('click', () => { localFilters = {}; renderPanel(); }); controls.append(clear);
       advanced.append(controls); toolbar.append(advanced); refs.panel.append(toolbar);
       const split = el('div', 'dlw-library-layout'); refs.libraryList = el('div', 'dlw-library-list'); refs.libraryDetail = el('div', 'dlw-library-detail');
@@ -564,7 +630,7 @@
         const open = button('', '', 'dlw-snapshot-open'); open.dataset.key = record.key;
         open.append(el('strong', '', record.report.id), el('span', 'dlw-muted', record.report.architecture.modelType || 'Architecture unknown'));
         const meta = el('div', 'dlw-snapshot-meta');
-        meta.append(el('span', '', formatNumber(record.report.parameters.total) + ' parameters'), el('span', '', finite(record.report.context.maxTokens) ? formatNumber(record.report.context.maxTokens) + ' context' : 'Context unknown'));
+        meta.append(el('span', '', parameterCountInfo(record.report).summary), el('span', '', finite(record.report.context.maxTokens) ? formatNumber(record.report.context.maxTokens) + ' context' : 'Context unknown'));
         const flags = el('div', 'dlw-tags');
         flags.append(badge(record.sourceKind === 'fixture' ? 'fixture' : record.report.pinned ? record.report.revision.slice(0, 8) : 'unresolved', record.sourceKind === 'fixture' ? 'warning' : ''));
         if (record.report.completeness.conflicting.length) flags.append(badge('conflicting', 'warning'));
@@ -598,8 +664,9 @@
       const meter = el('div', 'dlw-meter'); meter.setAttribute('role', 'img'); meter.setAttribute('aria-label', 'Evidence coverage ' + (finite(report.completeness.percent) ? pct + '%' : 'unknown'));
       const fill = el('span'); fill.style.width = pct + '%'; meter.append(fill);
       coverage.append(el('strong', '', finite(report.completeness.percent) ? pct.toFixed(0) + '% fields present' : 'Evidence coverage unknown'), meter, paragraph('Coverage describes available fields, not the correctness of model claims.')); refs.libraryDetail.append(coverage);
+      const count = parameterCountInfo(report);
       refs.libraryDetail.append(detailList([
-        ['Architecture', report.architecture.name || report.architecture.modelType], ['Attention', report.architecture.attentionType], ['Total parameters', formatNumber(report.parameters.total)], ['Active parameters', formatNumber(report.parameters.active)], ['Declared context', finite(report.context.maxTokens) ? formatNumber(report.context.maxTokens) + ' tokens' : null], ['Tokenizer limit', finite(report.context.tokenizerMaxTokens) ? formatNumber(report.context.tokenizerMaxTokens) + ' tokens' : null], ['Layers / KV heads', (report.architecture.numLayers ?? '?') + ' / ' + (report.architecture.kvHeads ?? '?')], ['Tokenizer', report.tokenizer.className], ['Chat template', report.tokenizer.chatTemplatePresent === true ? 'Reported' : report.tokenizer.chatTemplatePresent === false ? 'Not reported' : null], ['Weight families', report.quantization.families.join(', ') || report.quantization.method], ['License metadata', reportedLicense(report)], ['Acquired', report.acquiredAt]
+        ['Architecture', report.architecture.name || report.architecture.modelType], ['Attention', report.architecture.attentionType], ['Parameter count', count.summary], ['Count basis', count.description], ['Count source', count.source], ['Active parameters', formatNumber(report.parameters.active)], ['Declared context', finite(report.context.maxTokens) ? formatNumber(report.context.maxTokens) + ' tokens' : null], ['Tokenizer limit', finite(report.context.tokenizerMaxTokens) ? formatNumber(report.context.tokenizerMaxTokens) + ' tokens' : null], ['Layers / KV heads', (report.architecture.numLayers ?? '?') + ' / ' + (report.architecture.kvHeads ?? '?')], ['Tokenizer', report.tokenizer.className], ['Chat template', report.tokenizer.chatTemplatePresent === true ? 'Reported' : report.tokenizer.chatTemplatePresent === false ? 'Not reported' : null], ['Weight families', report.quantization.families.join(', ') || report.quantization.method], ['License metadata', reportedLicense(report)], ['Acquired', report.acquiredAt]
       ]));
       if (report.context.interpretation) refs.libraryDetail.append(paragraph(report.context.interpretation));
       const lineage = el('div', 'dlw-lineage');
@@ -648,14 +715,14 @@
       const rows = [
         ['Architecture', record => record.report.architecture.name || record.report.architecture.modelType],
         ['Attention / KV model', record => [record.report.architecture.attentionType, record.report.architecture.kvCacheKind].filter(Boolean).join(' / ')],
-        ['Total parameters', record => formatNumber(record.report.parameters.total)], ['Active parameters', record => formatNumber(record.report.parameters.active)],
+        ['Parameter count', record => parameterCountInfo(record.report).summary], ['Count basis', record => parameterCountInfo(record.report).description], ['Count source', record => parameterCountInfo(record.report).source], ['Active parameters', record => formatNumber(record.report.parameters.active)],
         ['Declared context', record => formatNumber(record.report.context.maxTokens)], ['Tokenizer class', record => record.report.tokenizer.className],
         ['Reported chat template', record => record.report.tokenizer.chatTemplatePresent === true ? 'Yes' : record.report.tokenizer.chatTemplatePresent === false ? 'No' : null],
         ['Weight formats', record => [...new Set(record.report.files.variants.map(item => item.format))].join(', ')],
         ['Quantization family', record => record.report.quantization.method || record.report.quantization.families.join(', ')], ['License metadata', record => reportedLicense(record.report)],
         ['Evidence coverage', record => finite(record.report.completeness.percent) ? record.report.completeness.percent + '% fields present' : null],
         ['Conflicting fields', record => record.report.completeness.conflicting.join(', ') || 'None reported'],
-        ['Weight estimate', (_, index) => formatGiB(analyses[index]?.weights?.estimatedBytes)], ['KV estimate', (_, index) => formatGiB(analyses[index]?.kv?.bytes)],
+        ['Allocated weight estimate', (_, index) => formatGiB(allocatedWeightBytes(analyses[index]))], ['KV estimate', (_, index) => formatGiB(analyses[index]?.kv?.bytes)],
         ['Total memory estimate', (_, index) => formatGiB(analyses[index]?.memory?.totalEstimatedBytes)], ['Assumed budget', (_, index) => analyses[index]?.label || analyses[index]?.status],
         ['Local notes', record => record.notes || '—']
       ];
@@ -686,7 +753,7 @@
         for (const [key, title] of [['added', 'Added paths'], ['removed', 'Removed paths'], ['resized', 'Changed artifact sizes'], ['contentChanged', 'Changed content hashes']]) {
           const items = fileChanges[key] || [];
           if (!items.length) continue;
-          const labels = items.slice(0, 300).map(item => typeof item === 'string' ? item : item.path + ': ' + String(item.before ?? 'unknown') + ' → ' + String(item.after ?? 'unknown') + ' bytes');
+          const labels = items.slice(0, 300).map(item => typeof item === 'string' ? item : item.path + ': ' + String(item.before ?? 'unknown') + ' → ' + String(item.after ?? 'unknown') + (key === 'resized' ? ' bytes' : ''));
           const list = bulletList(labels); if (items.length > 300) list.append(el('li', '', 'Showing 300 of ' + items.length + ' changes. The dossier retains all observed changes.'));
           details.append(expandable(title + ' · ' + items.length, list));
         }
@@ -702,6 +769,8 @@
       if (!groups.some(group => group.key === activeBenchmark)) activeBenchmark = groups[0].key;
       const chooser = select(groups.map(group => [group.key, group.label]), activeBenchmark, value => { activeBenchmark = value; renderPanel(); }); section.append(labelField('Evaluation context', chooser));
       const group = groups.find(item => item.key === activeBenchmark);
+      const scales = group.scaleDescriptions.map(item => item.field + ': ' + (typeof item.value === 'string' ? item.value : JSON.stringify(item.value)));
+      section.append(paragraph('Reported scale / unit: ' + (scales.length ? scales.join(' · ') : 'not supplied; values are shown without conversion.')));
       section.append(paragraph(group.missingContext.length ? 'Context incomplete: ' + group.missingContext.join(', ') + '. Matching reported descriptors do not establish comparable evaluation conditions.' : 'No tracked context omissions detected. These publisher-reported results remain unverified.', group.missingContext.length ? 'dlw-warning-text' : 'dlw-muted'));
       const table = el('table', 'dlw-table'), head = el('thead'), hr = el('tr');
       for (const name of ['Snapshot', 'Reported score', 'Evidence state', 'Evaluated revision']) hr.append(el('th', '', name)); head.append(hr); table.append(head);
@@ -814,7 +883,7 @@
       }
       card.append(badge(result.label || result.status, result.status === 'over-budget' || result.status === 'invalid-input' ? 'danger' : result.status === 'indeterminate' ? 'warning' : 'accent'));
       const totals = el('div', 'dlw-metric-grid');
-      for (const [label, value] of [['Weights', result.weights?.estimatedBytes], ['KV cache', result.kv?.bytes], ['Runtime allowance', result.runtime?.overheadBytes], ['Total estimate', result.memory?.totalEstimatedBytes]]) { const box = el('div', 'dlw-metric'); box.append(el('span', 'dlw-muted', label), el('strong', '', formatGiB(value))); totals.append(box); }
+      for (const [label, value] of [['Allocated weights', allocatedWeightBytes(result)], ['KV cache', result.kv?.bytes], ['Runtime allowance', result.runtime?.overheadBytes], ['Total estimate', result.memory?.totalEstimatedBytes]]) { const box = el('div', 'dlw-metric'); box.append(el('span', 'dlw-muted', label), el('strong', '', formatGiB(value))); totals.append(box); }
       card.append(totals);
       const devices = result.memory?.devices || [];
       for (const device of devices) renderMemoryBar(card, device.name + ' · device ' + (device.index + 1), device);
@@ -1062,6 +1131,6 @@
       destroy() { destroyed = true; cancel(); container.removeEventListener('click', onAction); container.replaceChildren(); }
     };
   }
-  return Object.freeze({ SCHEMA_VERSION, STORAGE_KEY, LIMITS, stable, cloneSafe, validModelId, validPath, normalizeReport, createRecord, snapshotKey, initialState, validateWorkspace, storageAdapter, findCollection, upsertRecord, filterRecords, benchmarkContexts, benchmarkContextGaps, observedRevisionChanges, compareHardwareScenarios, pinnedFileURL, createDownloadPlan, csvCell, markdownCell, buildDossier, exportCSV, exportMarkdown, parseImport, summaryRows, mount });
+  return Object.freeze({ SCHEMA_VERSION, STORAGE_KEY, LIMITS, stable, cloneSafe, validModelId, validPath, normalizeReport, createRecord, snapshotKey, initialState, validateWorkspace, storageAdapter, findCollection, upsertRecord, filterRecords, benchmarkContexts, benchmarkContextGaps, observedRevisionChanges, compareHardwareScenarios, pinnedFileURL, createDownloadPlan, csvCell, markdownCell, parameterCountInfo, buildDossier, exportCSV, exportMarkdown, parseImport, summaryRows, mount });
 });
 

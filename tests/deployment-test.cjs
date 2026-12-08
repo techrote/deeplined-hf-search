@@ -255,6 +255,120 @@ test('host-copy option accounts for duplicated GPU weights', () => {
   assert.equal(result.memory.totalEstimatedBytes, 20536870912);
 });
 
+test('unverified packaging stays separate from calculable conditional memory', () => {
+  const model = gqa();
+  model.files.variants = [{ id: 'single', label: 'model.safetensors', format: 'safetensors', files: ['model.safetensors'], bytes: 16000001000, knownBytes: 16000001000, complete: null, role: 'model' }];
+  const result = D.analyzeDeployment(model, { runtime: 'transformers' }, 'titan-rtx-24');
+  assert.equal(result.weights.known, true);
+  assert.equal(result.kv.known, true);
+  assert.equal(result.weights.artifactComplete, null);
+  assert.equal(result.status, 'within-assumed-budget');
+  assert.match(result.warnings.join(' '), /Completeness of the selected weight set is unverified/);
+  model.files.variants[0].complete = false;
+  const partial = D.analyzeDeployment(model, { runtime: 'transformers' }, 'titan-rtx-24');
+  assert.equal(partial.weights.known, false);
+  assert.equal(partial.status, 'indeterminate');
+});
+
+test('stored-tensor proxy counts remain explicit without guessed buffer deductions', () => {
+  const model = gqa();
+  model.parameters.totalBasis = 'stored-tensor-proxy'; model.parameters.totalIsProxy = true;
+  const result = D.analyzeDeployment(model, bare, cpu);
+  assert.equal(result.weights.parameterCountBasis, 'stored-tensor-proxy');
+  assert.equal(result.weights.parameterCountIsProxy, true);
+  assert.equal(result.weights.rawBytes, 16000000000);
+  assert.match(result.warnings.join(' '), /not a verified count of unique or trainable parameters/);
+  assert.match(result.assumptions.join(' '), /no buffer or tied-weight deductions/);
+});
+
+test('older safetensors reports receive proxy qualification while reported original totals do not', () => {
+  const model = gqa(); model.parameters.source = 'model-api.safetensors';
+  assert.equal(D.analyzeDeployment(model, bare, cpu).weights.parameterCountIsProxy, true);
+  model.parameters.totalBasis = 'reported-parameter-count'; model.parameters.totalIsProxy = false;
+  assert.equal(D.analyzeDeployment(model, bare, cpu).weights.parameterCountIsProxy, false);
+  model.parameters.total = null;
+  assert.equal(D.analyzeDeployment(model, bare, cpu).weights.parameterCountIsProxy, null);
+});
+
+test('Transformers LLM.int8 mixed offload budgets CPU-assigned parameters at FP32', () => {
+  const result = D.analyzeDeployment(fixture('fixture/bnb-int8-8b'), { ...bare, weightPrecision: 'auto', runtime: 'transformers', gpuOffloadPercent: 50 }, 'titan-rtx-24');
+  assert.equal(result.weights.estimatedBytes, 8000000000);
+  assert.equal(result.memory.devices[0].weightsBytes, 4000000000);
+  assert.equal(result.memory.system.cpuAssignedWeightBytes, 16000000000);
+  assert.equal(result.memory.system.weightsBytes, 16000000000);
+  assert.equal(result.memory.system.weightsBasis, 'transformers-bnb-fp32-offload');
+  assert.equal(result.memory.allocatedWeightBytes, 20000000000);
+  assert.equal(result.memory.totalEstimatedBytes, 20536870912);
+  assert.equal(result.compatibility.checks.some(check => check.code === 'bnb-cpu-fp32-offload' && check.sourceUrl.includes('#offloading')), true);
+});
+
+test('quantization allowance stays on the GPU representation while CPU offload expands', () => {
+  const result = D.analyzeDeployment(fixture('fixture/bnb-int8-8b'), { ...bare, weightPrecision: 'int8', runtime: 'transformers', gpuOffloadPercent: 50, quantOverheadPercent: 15 }, 'titan-rtx-24');
+  assert.equal(result.memory.devices[0].weightsBytes, 4600000000);
+  assert.equal(result.memory.system.weightsBytes, 16000000000);
+  assert.equal(result.memory.allocatedWeightBytes, 20600000000);
+});
+
+test('CPU offload without an original parameter count remains unknown', () => {
+  const model = fixture('fixture/bnb-int8-8b'); model.parameters.total = null;
+  model.parameters.storedTensorElements = 2000000000;
+  const result = D.analyzeDeployment(model, { ...bare, weightPrecision: 'auto', runtime: 'transformers', gpuOffloadPercent: 50 }, 'titan-rtx-24');
+  assert.equal(result.memory.system.weightsBytes, null);
+  assert.equal(result.memory.allocatedWeightBytes, null);
+  assert.equal(result.memory.totalEstimatedBytes, null);
+  assert.equal(result.status, 'indeterminate');
+  assert.match(result.warnings.join(' '), /original total parameter count/);
+});
+
+test('retained host copies remain separate from expanded CPU-assigned weights', () => {
+  const result = D.analyzeDeployment(fixture('fixture/bnb-int8-8b'), { ...bare, weightPrecision: 'auto', runtime: 'transformers', gpuOffloadPercent: 50, retainHostCopy: true }, 'titan-rtx-24');
+  assert.equal(result.memory.system.cpuAssignedWeightBytes, 16000000000);
+  assert.equal(result.memory.system.retainedHostWeightBytes, 4000000000);
+  assert.equal(result.memory.system.weightsBytes, 20000000000);
+  assert.equal(result.memory.allocatedWeightBytes, 24000000000);
+});
+
+test('FP32 CPU expansion can exceed host RAM while GPU allocation remains within budget', () => {
+  const hardware = profile('titan-rtx-24'); hardware.systemRamGiB = 12; hardware.systemReserveGiB = 0;
+  const result = D.analyzeDeployment(fixture('fixture/bnb-int8-8b'), { ...bare, weightPrecision: 'auto', runtime: 'transformers', gpuOffloadPercent: 50 }, hardware);
+  assert.equal(result.memory.devices[0].status, 'within-assumed-budget');
+  assert.equal(result.memory.system.status, 'over-budget');
+  assert.equal(result.status, 'over-budget');
+});
+
+test('explicit FP16 what-if precision does not silently retain an INT8 offload representation', () => {
+  const result = D.analyzeDeployment(fixture('fixture/bnb-int8-8b'), { ...bare, runtime: 'transformers', gpuOffloadPercent: 50 }, 'titan-rtx-24');
+  assert.equal(result.weights.hypothetical, true);
+  assert.equal(result.memory.system.weightsBytes, 8000000000);
+  assert.equal(result.memory.system.weightsBasis, 'same-weight-representation');
+  assert.equal(result.memory.allocatedWeightBytes, 16000000000);
+});
+
+test('the mixed INT8 offload rule is not applied to a CPU backend or a fully GPU allocation', () => {
+  const model = fixture('fixture/bnb-int8-8b');
+  const options = { ...bare, weightPrecision: 'auto', runtime: 'transformers' };
+  const host = D.analyzeDeployment(model, options, cpu);
+  const gpu = D.analyzeDeployment(model, options, 'titan-rtx-24');
+  assert.equal(host.memory.system.weightsBytes, 8000000000);
+  assert.equal(host.memory.system.weightsBasis, 'same-weight-representation');
+  assert.equal(gpu.memory.system.weightsBytes, 0);
+  assert.equal(gpu.memory.allocatedWeightBytes, 8000000000);
+});
+
+test('another INT8 quantization method is not assigned bitsandbytes CPU behavior', () => {
+  const model = fixture('fixture/bnb-int8-8b'); model.quantization.method = 'other-int8';
+  const result = D.analyzeDeployment(model, { ...bare, weightPrecision: 'auto', runtime: 'transformers', gpuOffloadPercent: 50 }, 'titan-rtx-24');
+  assert.equal(result.memory.system.weightsBytes, 4000000000);
+  assert.equal(result.memory.system.weightsBasis, 'same-weight-representation');
+});
+
+test('context-sweep weight totals include expanded CPU offload allocations', () => {
+  const sweep = D.contextSweep(fixture('fixture/bnb-int8-8b'), { ...bare, weightPrecision: 'auto', runtime: 'transformers', gpuOffloadPercent: 50 }, 'titan-rtx-24', [2048, 4096]);
+  assert.equal(sweep[0].weightsBytes, 20000000000);
+  assert.equal(sweep[1].weightsBytes, 20000000000);
+  assert.equal(sweep[1].totalEstimatedBytes, 20536870912);
+});
+
 test('CPU KV on a GPU model is accounted for and labelled runtime-dependent', () => {
   const result = D.analyzeDeployment(gqa(), { ...bare, kvPlacement: 'cpu' }, 'titan-rtx-24');
   assert.equal(result.memory.devices[0].kvBytes, 0);

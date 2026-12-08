@@ -284,18 +284,23 @@
     if (!adapterOnly && integer(gguf.total) !== null) paramCandidates.push(candidate(gguf.total, 'model-api.gguf', 'total'));
     if (!adapterOnly && integer(cfg.num_parameters) !== null) paramCandidates.push(candidate(cfg.num_parameters, cfgSource, 'num_parameters'));
     if (!adapterOnly && integer(cfg.total_parameters) !== null) paramCandidates.push(candidate(cfg.total_parameters, cfgSource, 'total_parameters'));
-    if (storedTensorElements !== null && !packedQuant && !adapterOnly) {
-      paramCandidates.push(candidate(storedTensorElements, 'model-api.safetensors', reportedStored ? 'total' : 'parameters', 'reported', 'Stored tensor elements are used as total parameter evidence for an uncompressed checkpoint; tied tensors and non-weight buffers may differ.'));
-      if (reportedStored && Number.isSafeInteger(sumCount) && sumCount > 0 && sumCount !== reportedStored) paramCandidates.push(candidate(sumCount, 'model-api.safetensors', 'parameters', 'reported', 'Dtype counts conflict with the separately reported total.'));
+    const usingStoredTensorProxy = paramCandidates.length === 0 && storedTensorElements !== null && !packedQuant && !adapterOnly;
+    if (usingStoredTensorProxy) {
+      paramCandidates.push(candidate(storedTensorElements, 'model-api.safetensors', reportedStored ? 'total' : 'parameters', 'inferred', 'Reported stored tensor elements are used as a parameter-count proxy for an uncompressed checkpoint. Buffers and shared tensors can make this differ from unique model or trainable parameters; no correction is inferred.'));
+      if (reportedStored && Number.isSafeInteger(sumCount) && sumCount > 0 && sumCount !== reportedStored) paramCandidates.push(candidate(sumCount, 'model-api.safetensors', 'parameters', 'inferred', 'Dtype counts conflict with the separately reported stored-tensor total.'));
     }
     const totalParameters = pick('parameters.total', paramCandidates, adapterOnly ? 'Adapter weights require a separately qualified base model; no full deployment parameter total is inferred.' : packedQuant ? 'Packed tensor counts are not the original model parameter count.' : 'No explicit total parameter metadata. Repository name sizes are not accepted as totals.');
+    const totalIsProxy = totalParameters === null ? null : usingStoredTensorProxy;
+    const totalBasis = totalParameters === null ? null : totalIsProxy ? 'stored-tensor-proxy' : 'reported-parameter-count';
+    if (totalIsProxy) warn('The parameter count is a stored-tensor proxy, not an independently established unique model or trainable parameter count. Buffers and shared tensors can change its relationship to resident weights.');
+    if (totalParameters !== null && !totalIsProxy && storedTensorElements !== null && totalParameters !== storedTensorElements) warn('Reported model parameters and stored tensor elements have different counts. The explicit parameter total is retained separately; buffers, shared tensors or quantization can explain different counting bases.');
     if (reportedStored && Number.isSafeInteger(sumCount) && sumCount > 0 && sumCount !== reportedStored) warn('Safetensors total differs from the sum of reported dtype counts. Stored-tensor metadata is inconsistent.');
     if (packedQuant && storedTensorElements !== null) warn('Safetensors includes a packed quantization method or integer tensor storage. Tensor elements are retained separately and not substituted for the original parameter count.');
     const activeParameters = pick('parameters.active', readAliases(cfg, ['num_active_parameters', 'active_parameters'], cfgSource, value => integer(value)));
     let dtypeCandidates = readAliases(cfg, ['dtype', 'torch_dtype'], cfgSource, dtype);
     if (!dtypeCandidates.length && cfg !== rootConfig) dtypeCandidates = readAliases(rootConfig, ['dtype', 'torch_dtype'], configSource, dtype);
     const parameterDtype = pick('parameters.dtype', dtypeCandidates);
-    const parameters = { total: totalParameters, active: activeParameters, storedTensorElements, dtypeCounts, dtype: parameterDtype, source: totalParameters === null ? null : paramCandidates[0].source, scope: adapterOnly ? 'adapter' : totalParameters !== null ? 'model' : 'unknown', adapterParameters: adapterOnly && !packedQuant ? storedTensorElements : null, isMoE: architecture.numExperts !== null ? architecture.numExperts > 1 : /moe|mixtral|dbrx|deepseek_v[23]/.test(mt) ? true : null };
+    const parameters = { total: totalParameters, totalBasis, totalIsProxy, active: activeParameters, storedTensorElements, dtypeCounts, dtype: parameterDtype, source: totalParameters === null ? null : paramCandidates[0].source, scope: adapterOnly ? 'adapter' : totalParameters !== null ? 'model' : 'unknown', adapterParameters: adapterOnly && !packedQuant ? storedTensorElements : null, isMoE: architecture.numExperts !== null ? architecture.numExperts > 1 : /moe|mixtral|dbrx|deepseek_v[23]/.test(mt) ? true : null };
     if (activeParameters && totalParameters && activeParameters > totalParameters) warn('Reported active parameter count exceeds the total parameter count.');
     if (adapterOnly) warn('This is an adapter checkpoint. Its own tensor count and files exclude the required base model.');
     if (parameters.isMoE) warn('Mixture-of-experts active parameters do not replace total resident model weights.');
@@ -490,7 +495,7 @@
       const allSizes = group.entries.every(item => item.size !== null);
       const shardComplete = group.splitTotal !== null ? !group.invalidSplit && group.entries.length === group.splitTotal && new Set(group.shardNumbers).size === group.splitTotal : null;
       let complete = group.splitTotal !== null ? shardComplete : entry.format === 'gguf' ? true : null;
-      if (group.entries.some(item => item.size === 0 || item.contentConflict)) complete = false;
+      if (group.entries.some(item => item.size === 0 || item.sizeConflict || item.contentConflict)) complete = false;
       variants.push({
         id: group.key, label: group.groupPath, format: entry.format,
         quantization: variantMethod, bits: variantBits,
@@ -501,7 +506,7 @@
         evidenceStatus: 'filename-inferred',
         notes: [
           entry.format === 'gguf' && nameQuant.label ? 'Quantization label and nominal bits come from filenames, not parsed tensor types; mixed tensor encodings and block overhead can differ.' : 'Format comes from filenames; checkpoint contents have not been inspected.',
-          complete === false ? 'Shard sequence is incomplete, invalid, or includes an empty weight file.' : 'Grouping does not establish that tokenizer, configuration, adapters, or auxiliary components are complete.'
+          complete === false ? 'Shard sequence is incomplete, invalid, empty, or has conflicting file-size or content evidence.' : 'Grouping does not establish that tokenizer, configuration, adapters, or auxiliary components are complete.'
         ]
       });
       if (complete === false) warn('Incomplete or invalid weight group: ' + group.groupPath + '.');

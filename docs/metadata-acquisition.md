@@ -10,6 +10,8 @@ Limits are 5 MiB per model/tree JSON response, 1 MiB per configuration, three tr
 
 The optional gateway accepts the four exact configuration filenames only at full SHA paths. It remains read-only, fixed to huggingface.co, refuses redirects, arbitrary files, credentials and weight transfer, and bounds configuration bodies to 1 MiB. It exposes bounded Link and revision headers for client validation. Existing deployed gateways must be updated to support these extra configuration routes; older gateways produce partial reports with explicit missing-source errors.
 
+File observations are bounded before normalization but not prematurely deduplicated. If overlapping pages report different sizes or content identifiers for the same path, the analyzer retains that conflict even when a later observation repeats the first value. Qualified artifact bytes and completeness cannot be recovered by last-write-wins behavior.
+
 References checked 8 December 2026:
 - https://huggingface.co/docs/huggingface_hub/package_reference/hf_api — model information, repository tree and revision resolution.
 - https://huggingface.co/docs/huggingface_hub/package_reference/file_download — resolve once and reuse the same commit for related files.

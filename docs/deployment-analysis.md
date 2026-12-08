@@ -55,6 +55,10 @@ For precisions below 16 bits, a separate editable percentage allows for packing 
 
 A complete, selected GGUF artifact can provide a more concrete storage proxy. Artifact bytes remain separate from the nominal parameter formula. Different quantizations or alternative safetensors/bin exports are not summed. Partial shards retain `knownArtifactBytes` as a lower bound and cannot establish complete model memory.
 
+Unverified candidate completeness remains `null`, distinct from a known incomplete set. Evidenced parameter count, resident width and KV geometry can still support conditional memory arithmetic, with a visible packaging warning. Unknown packaging does not override that arithmetic status. Known incomplete candidates (`complete: false`), adapters and missing numerical evidence still withhold full-model estimates. Artifact-byte residency proxies always require `complete: true`.
+
+Safetensors API element counts are stored-tensor proxies rather than verified unique or trainable parameter counts. They can include buffers or duplicated/shared serialized tensors. The result exposes `weights.parameterCountBasis` and `weights.parameterCountIsProxy`, keeps a visible warning, and never subtracts hypothetical buffers. A parameter formula applies the scenario's uniform width to that proxy count; mixed stored dtypes and the runtime's handling of buffers can differ. Metadata's explicit reported original count remains a separate basis.
+
 A proxy can differ from runtime residency because of metadata, alignment, tensor repacking, dequantization, duplicate mappings and backend-specific buffers. Transformers GGUF paths can unpack into a dense dtype depending on version, architecture and device. Therefore automatic GGUF residency for Transformers stays unknown until an explicit resident precision is selected. This conservative policy does not assume that every future Transformers backend dequantizes, or that every device retains packed weights. [Transformers 5.17.0 GGUF loader documentation](https://huggingface.co/docs/transformers/v5.17.0/quantization/gguf).
 
 ### Conventional decoder KV cache
@@ -76,6 +80,10 @@ Requested context beyond metadata's declared limit remains visibly flagged. Memo
 The editable runtime allowance is a fixed GiB value plus a percentage of the weight/KV payload for every active compute device and the host. Defaults are 1 GiB and 10%. Idle GPUs receive no workload allowance. This is not a universal formula for prefill peaks.
 
 The GPU offload percentage applies to the assumed weight-byte allocation. KV may follow that share or be placed entirely on GPU/CPU as a separate assumption. CPU KV with GPU weights requires a compatible cache-offload implementation. A retained-host-copy option budgets a full host copy of GPU weights.
+
+One runtime-specific representation change is accounted for explicitly: the documented Transformers LLM.int8 mixed CPU/GPU offload path stores CPU-assigned weights in FP32. When metadata identifies bitsandbytes 8-bit weights, the runtime is Transformers, and the precision scenario is automatic or INT8, the planner uses `original total parameters × CPU share × 4 bytes` for CPU-assigned weights. It assumes the selected weight share is proportional to original parameter count. A real device map can allocate different kinds of modules, and the offload configuration still requires verification. Unknown original parameter counts keep this host estimate unknown. Pure CPU backend scenarios and explicit FP16/FP32 what-if scenarios do not silently inherit this mixed-offload rule. [Transformers 5.17.0 LLM.int8 offload documentation](https://huggingface.co/docs/transformers/v5.17.0/quantization/bitsandbytes#offloading).
+
+The synthetic 8-billion-parameter INT8 fixture at 50% GPU placement, with packing/runtime allowances disabled, assigns 4,000,000,000 weight bytes to the GPU and 16,000,000,000 FP32 weight bytes to CPU RAM. Its allocated weight total is 20,000,000,000 bytes. A retained host copy adds a separate copy of the GPU representation; it does not replace the CPU-assigned FP32 allocation. These are planning calculations, not measurements or an assertion that the named runtime will load a model.
 
 OS/display reserves are subtracted from available capacity; they are not added to model payload. Prefill activations, graph capture, temporary kernels, allocator fragmentation, loading-time staging and other process memory can exceed the stated allowance. The module does not derive disk-offload feasibility.
 
@@ -124,12 +132,13 @@ The result retains its normalized inputs, model identity/revision, source links,
 | `runtime` | Editable unmeasured allowance |
 | `memory.devices` | Separate capacity, reserve, payload and headroom for every GPU |
 | `memory.system` | Host RAM budget, including offloaded weights and optional duplicate copies |
+| `memory.allocatedWeightBytes` | Sum of all GPU and host weight allocations, including CPU representation changes and retained copies; distinct from the single-representation estimate in `weights.estimatedBytes` |
 | `compatibility` | Software gates independent from the memory result |
 | `executionTested` / `throughputEstimate` | Always false / null |
 
 Invalid inputs return errors and null estimate sections. Optional properties supplied as JavaScript `undefined` retain their defaults. Numerical input strings, non-finite values, impossible ranges, unsupported option values, missing variant selections, invalid device indices and bad split vectors are never silently accepted. Unknown estimates remain null throughout sums and plots.
 
-`compareProfiles(report, options, profiles?)` returns independent plans for up to 32 profiles. `contextSweep(report, options, hardware, contexts?)` returns up to 128 sorted, unique context points, including whether the requested length exceeds the declared context. Neither function ranks runtime throughput or changes model evidence.
+`compareProfiles(report, options, profiles?)` returns independent plans for up to 32 profiles. `contextSweep(report, options, hardware, contexts?)` returns up to 128 sorted, unique context points, including whether the requested length exceeds the declared context. Sweep `weightsBytes` uses the complete allocated weight total. Neither function ranks runtime throughput or changes model evidence.
 
 ## Reproducibility and checks
 
@@ -141,4 +150,4 @@ node --test tests/deployment-test.cjs
 
 The synthetic arithmetic fixtures live in `fixtures/deployment/scenarios.json`. They contain no invented real revisions and no benchmark scores. Tests cover independently calculated GQA/MHA/MQA constants, active/total MoE separation, artifact alternatives and missing shards, unknown cache layouts, overflow, K80 device independence, heterogeneous GPU splits, CPU/offload accounting, runtime gates, invalid inputs, reproducible sweeps and caller-data immutability.
 
-The development executor became unavailable during implementation. The source was recovered in a separate V8 isolate and the exact test suite was executed with synchronous test/assertion adapters. After the executor recovered, all four source/test/fixture/documentation files were restored and their Git blob identities verified against the recovered checkpoint. The actual Node v24.22.3 suite then passed all 71 tests, including the subsequent optional-input integration regression, with no failures or skips. These checks are not a GPU, Windows or runtime-loading qualification; browser integration and repository CI remain separate evidence.
+The development executor became unavailable during implementation. The source was recovered in a separate V8 isolate and the exact test suite was executed with synchronous test/assertion adapters. After the executor recovered, all four source/test/fixture/documentation files were restored and their Git blob identities verified against the recovered checkpoint. The actual Node v24.22.3 suite subsequently passed all 83 tests, including optional-input integration, FP32 CPU-offload, stored-tensor proxies and unverified candidate-completeness regressions, with no failures or skips. These checks are not a GPU, Windows or runtime-loading qualification; browser integration and repository CI remain separate evidence.

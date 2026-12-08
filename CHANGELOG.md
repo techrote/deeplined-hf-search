@@ -557,3 +557,5 @@ Single-file, zero-dependency HuggingFace model explorer with 4-level expandable 
 - Preserved safe Markdown, hierarchy/advanced search, immutable file plans and user-initiated streaming. Imported claims require reacquisition before actionable downloads.
 - Added deterministic standalone generation and a source-matched evaluator package, plus Node, Chromium/Firefox and separate live metadata qualification jobs.
 - Review corrections preserve independent K80 memory, suppress unqualified evidence URLs, withhold unsupported head-dimension guesses, verify combined manifest bounds, reject conflicting revision headers, and prevent timeout-masked concurrency tests.
+- Final joint review retains overlapping-page size/hash conflicts, invalidates contradictory artifact candidates, accounts for FP32 host weights in documented Transformers INT8 offload, validates imported field types, and preserves missing/invalid evaluated-revision claims in benchmark groups.
+- Evaluator verification checks source identity, artifact hashes, source-equivalent HTML and synthetic example provenance. Packaging refuses unrelated files and symbolic links in its output directory.

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const api = require("../src/acquisition.js");
+const intelligence = require("../src/intelligence.js");
 const SHA = "a".repeat(40), OTHER = "b".repeat(40), ID = "Lab/Example";
 function setup(handler, extra = {}) {
   const calls = [];
@@ -189,9 +190,34 @@ test("file metadata keeps unknown sizes and drops unsafe paths without guessing 
     {type:"file",path:"a.gguf",size:123,lfs:{oid:"c".repeat(64)}},
     {type:"directory",path:"dir"},{type:"file",path:"weird\\file",size:1}
   ]);
-  assert.equal(files.length,2);
-  assert.equal(files[0].size,123);assert.equal(files[0].sha256,"c".repeat(64));
-  assert.equal(files[1].size,null);
+  assert.equal(files.length,3);
+  assert.equal(files[0].size,null);
+  assert.equal(files[1].size,123);assert.equal(files[1].sha256,"c".repeat(64));
+  assert.equal(files[2].size,null);
+  const report = intelligence.analyzeModel({model:{id:ID,sha:SHA},revision:SHA,files});
+  assert.equal(report.files.entries.length,2);
+  assert.equal(report.files.entries.find(file=>file.path==="a.gguf").size,123);
+});
+
+test("repeated tree observations retain size and content conflicts across pages", async()=>{
+  for(const sizes of [[100,200],[100,200,100]]){
+    let page=0;
+    const {client}=setup(url=>{
+      if(url.includes("/tree/")){
+        const index=page++, size=sizes[index], value=size===100?"b":"c";
+        const next=url.split("?")[0]+"?recursive=true&limit=1000&cursor="+page;
+        return {data:[{type:"file",path:"model-Q4_K_M.gguf",size,lfs:{oid:value.repeat(64)},oid:value.repeat(40)}],
+          paginationVisible:true,link:page<sizes.length?"<"+next+'>; rel="next"':null};
+      }
+      return defaults(url);
+    },{analyze:intelligence.analyzeModel});
+    const report=await client.acquireModel(ID), file=report.files.entries.find(item=>item.path==="model-Q4_K_M.gguf");
+    assert.equal(page,sizes.length);
+    assert.equal(file.size,null);assert.equal(file.sizeConflict,true);assert.equal(file.contentConflict,true);
+    assert.equal(file.lfsSha256,null);assert.equal(file.blobId,null);
+    const variant=report.files.variants.find(item=>item.files.includes(file.path));
+    assert.equal(variant.bytes,null);assert.equal(variant.complete,false);
+  }
 });
 test("adapter sidecar acquisition is explicit and still revision-pinned",async()=>{
   const {client,calls}=setup(url=>{

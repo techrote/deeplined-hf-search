@@ -20,6 +20,7 @@
     { id: 'vllm-gpu', title: 'vLLM GPU installation requirements', url: 'https://docs.vllm.ai/en/latest/getting_started/installation/gpu/', checked: '2026-12-08' },
     { id: 'vllm-gguf', title: 'vLLM GGUF support', url: 'https://docs.vllm.ai/en/latest/features/quantization/gguf/', checked: '2026-12-08' },
     { id: 'bnb', title: 'bitsandbytes CUDA hardware and feature requirements', url: 'https://huggingface.co/docs/bitsandbytes/main/installation', checked: '2026-12-08' },
+    { id: 'bnb-offload', title: 'Transformers 5.17.0 LLM.int8 CPU offload representation', url: 'https://huggingface.co/docs/transformers/v5.17.0/quantization/bitsandbytes#offloading', checked: '2026-12-08' },
     { id: 'transformers-gguf', title: 'Transformers 5.17.0 GGUF loaders and dequantization', url: 'https://huggingface.co/docs/transformers/v5.17.0/quantization/gguf', checked: '2026-12-08' },
     { id: 'accelerate', title: 'Accelerate big model inference and device maps', url: 'https://huggingface.co/docs/accelerate/main/concept_guides/big_model_inference', checked: '2026-12-08' }
   ].map(Object.freeze));
@@ -157,12 +158,15 @@
     const componentOnly = variants.length > 0 && !models.length && variants.every(item => item && ['adapter', 'projector'].includes(item.role));
     if (componentOnly) warnings.push('Only adapter/projector components are evidenced; a full base model deployment cannot be sized from component parameter counts.');
     if (selected && selected.complete === false) warnings.push('The selected weight set has missing shards or incomplete file evidence; known bytes are a lower bound only.');
+    if (selected && selected.complete !== true && selected.complete !== false) warnings.push('Completeness of the selected weight set is unverified. Conditional parameter-based memory arithmetic does not establish a complete checkpoint or a usable runtime package.');
     return { selected, selectionRequired: !selected && models.length > 1, availableCount: models.length, componentOnly };
   }
 
   function estimateWeights(report, options, selection, assumptions, warnings) {
     const parameters = record(report.parameters), architecture = record(report.architecture), quantization = record(report.quantization);
     const total = integer(parameters.total, 1, 1000000000000000) ? parameters.total : null;
+    const parameterCountIsProxy = total === null ? null : parameters.totalIsProxy === true || parameters.totalBasis === 'stored-tensor-proxy' || (!parameters.totalBasis && parameters.source === 'model-api.safetensors');
+    const parameterCountBasis = total === null ? null : parameterCountIsProxy ? 'stored-tensor-proxy' : parameters.totalBasis === 'reported-parameter-count' ? 'reported-parameter-count' : 'provided-total';
     const selected = selection.selected;
     const artifactBytes = selected && Number.isSafeInteger(selected.bytes) && selected.bytes >= 0 ? selected.bytes : null;
     const knownArtifactBytes = selected && Number.isSafeInteger(selected.knownBytes) && selected.knownBytes >= 0 ? selected.knownBytes : artifactBytes;
@@ -201,14 +205,18 @@
     } else if (estimatedBytes !== null) overheadBytes = null;
     if (bits !== null && bits < 16 && basis === 'parameter-formula') assumptions.push('Low-bit packing allowance: ' + options.quantOverheadPercent + '% of nominal weight bytes, an editable assumption for scales, zero points and mixed-precision tensors.');
     if (basis === 'parameter-formula' && rawBytes !== null) assumptions.push('Nominal weight payload = total parameters × ' + bits + ' bits ÷ 8. This is a storage arithmetic floor, not exact resident memory.');
+    if (parameterCountIsProxy) {
+      warnings.push('The reported parameter total is a stored-tensor proxy, not a verified count of unique or trainable parameters. Buffers and shared or duplicate serialized tensors may be included.');
+      if (basis === 'parameter-formula') assumptions.push('Parameter-based sizing treats every reported stored tensor element at the selected or declared uniform width. Mixed dtypes can differ; no buffer or tied-weight deductions are guessed.');
+    }
     if (parameters.active !== undefined && parameters.active !== null) assumptions.push('All ' + (total === null ? 'unknown-total' : total.toLocaleString('en-US')) + ' parameters are budgeted for weights; active MoE parameters do not replace total parameters.');
     if (!selectedValid) estimatedBytes = null;
     if (estimatedBytes === null) warnings.push('Resident weight memory is unknown under these inputs. Provide evidenced total parameters and resident precision, or select one complete artifact with a suitable loading assumption.');
     return {
-      known: estimatedBytes !== null, totalParameters: total, activeParameters: positive(parameters.active) ? parameters.active : null,
+      known: estimatedBytes !== null, totalParameters: total, parameterCountBasis, parameterCountIsProxy, activeParameters: positive(parameters.active) ? parameters.active : null,
       rawBytes, estimatedBytes, overheadBytes, artifactBytes, knownArtifactBytes, bits, basis, hypothetical,
       selectedVariantId: selected ? boundedText(selected.id, 2048) : null,
-      selectionRequired: selection.selectionRequired, artifactComplete: selected ? selected.complete === true : null,
+      selectionRequired: selection.selectionRequired, artifactComplete: selected && typeof selected.complete === 'boolean' ? selected.complete : null,
       format, method, sourceBits: positive(suppliedBits) && suppliedBits <= 64 ? suppliedBits : null, dtype: hypothetical ? options.weightPrecision : declaredDtype || null, residencyAmbiguous
     };
   }
@@ -286,9 +294,15 @@
     if (active.length > 1) add('multi-gpu-placement', 'warning', 'The layer split is a planning assumption, not a validated device map. Independent VRAM capacities are checked separately; layers, embeddings, KV placement and scratch buffers can be uneven.', 'accelerate');
     if (active.length > 1 && /shared|x1|×1/i.test(hardware.interconnect)) add('shared-pcie', 'warning', 'The specified shared or ×1 PCIe link can constrain transfers between host and GPUs. Aggregate VRAM does not establish usable throughput; no speed estimate is made.', 'accelerate');
     if (options.gpuOffloadPercent > 0 && options.gpuOffloadPercent < 100 && active.length) add('offload-behaviour', 'warning', 'The offload percentage is a weight-byte allocation assumption. Real runtime layer maps and staging can require extra host/GPU memory and PCIe transfers.', 'accelerate');
+    if (usesBnbFp32Offload(weights, options, active.length ? options.gpuOffloadPercent / 100 : 0)) add('bnb-cpu-fp32-offload', 'warning', 'The documented Transformers LLM.int8 CPU-offload path keeps CPU-assigned weights in FP32. This scenario budgets that expanded host representation and requires the explicit FP32 CPU-offload configuration and an appropriate device map.', 'bnb-offload');
     const variants = Array.isArray(record(report.files).variants) ? report.files.variants : [];
     if (record(report.lineage).isAdapter || variants.some(item => item && item.role === 'adapter') && !weights.selectedVariantId) add('adapter-base-required', 'warning', 'Adapter artifacts require their base model and may need additional memory; adapter-only bytes never qualify a standalone deployment.', 'accelerate');
     return { status: checks.some(check => check.severity === 'blocked') ? 'blocked' : 'needs-verification', checks };
+  }
+
+  function usesBnbFp32Offload(weights, options, gpuShare) {
+    return options.runtime === 'transformers' && gpuShare > 0 && gpuShare < 1 && weights.sourceBits === 8 &&
+      /bitsandbytes|\bbnb\b|llm[._-]?int8/.test(weights.method) && ['auto', 'int8'].includes(options.weightPrecision);
   }
 
   function budgetRecord(name, capacityBytes, reserveBytes, weightsBytes, kvBytes, overheadBytes, active) {
@@ -344,9 +358,20 @@
       const allocation = budgetRecord(device.name, device.memoryGiB * GIB, device.reserveGiB * GIB, weightBytes, kvBytes, overhead(weightBytes, kvBytes, active), active);
       return { index: device.index, computeCapability: device.computeCapability, allocationShare: share, ...allocation };
     });
-    const systemWeightBytes = roundBytes(scaled(weights.estimatedBytes, 1 - gpuShare + (options.retainHostCopy ? gpuShare : 0)));
+    const bnbFp32Offload = usesBnbFp32Offload(weights, options, gpuShare);
+    let cpuAssignedWeightBytes = roundBytes(scaled(weights.estimatedBytes, 1 - gpuShare));
+    if (bnbFp32Offload) cpuAssignedWeightBytes = weights.known && weights.totalParameters !== null ? roundBytes(weights.totalParameters * 4 * (1 - gpuShare)) : null;
+    const retainedHostWeightBytes = roundBytes(scaled(weights.estimatedBytes, options.retainHostCopy ? gpuShare : 0));
+    const systemWeightBytes = knownSum([cpuAssignedWeightBytes, retainedHostWeightBytes]);
     const systemKvBytes = roundBytes(scaled(kv.bytes, 1 - kvGpuShare));
     const system = budgetRecord('System RAM', hardware.systemRamGiB * GIB, hardware.systemReserveGiB * GIB, systemWeightBytes, systemKvBytes, overhead(systemWeightBytes, systemKvBytes, true), true);
+    system.weightsBasis = bnbFp32Offload ? 'transformers-bnb-fp32-offload' : 'same-weight-representation';
+    system.cpuAssignedWeightBytes = cpuAssignedWeightBytes;
+    system.retainedHostWeightBytes = retainedHostWeightBytes;
+    if (bnbFp32Offload) {
+      assumptions.push('Transformers LLM.int8 mixed CPU/GPU planning uses FP32 for CPU-assigned parameters. The offload share is assumed proportional to original parameter count; actual module maps and unquantized modules can differ.');
+      if (cpuAssignedWeightBytes === null) warnings.push('FP32 CPU-offload memory is unknown because an original total parameter count and a complete weight scenario are required. Packed artifact bytes cannot supply that count.');
+    }
     if (options.retainHostCopy && gpuShare > 0) assumptions.push('Host RAM retains a complete copy of GPU-resident weights in addition to CPU-assigned weights.');
     else if (gpuShare > 0) assumptions.push('A full duplicate host copy of GPU weights is not budgeted. Loading-time staging, mmap residency and runtime copies can increase host usage.');
     assumptions.push('Runtime allowance = ' + options.runtimeOverheadGiB + ' GiB per active compute device and host + ' + options.runtimeOverheadPercent + '% of each allocated weight/KV payload. It is an editable scenario, not a measured peak.');
@@ -358,7 +383,6 @@
     const compatibility = compatibilityChecks(report, options, hardware, weights, devices);
     const allocations = [system, ...devices.filter(device => device.active)];
     let status = allocations.some(item => item.status === 'over-budget') ? 'over-budget' : allocations.some(item => item.status === 'indeterminate') || !weights.known || !kv.known ? 'indeterminate' : 'within-assumed-budget';
-    if (selection.selected && selection.selected.complete !== true && options.weightPrecision === 'auto') status = status === 'over-budget' ? status : 'indeterminate';
     const labels = { 'within-assumed-budget': 'Within the assumed memory budget', 'over-budget': 'Exceeds an assumed memory budget', 'indeterminate': 'Insufficient evidence for a complete budget', 'invalid-input': 'Invalid planning inputs' };
     const gpuEstimatedBytes = knownSum(devices.map(device => device.estimatedBytes));
     const runtimeOverheadBytes = knownSum([system.overheadBytes, ...devices.map(device => device.overheadBytes)]);
@@ -366,7 +390,7 @@
     return {
       schemaVersion: SCHEMA_VERSION, ...identity, status, label: labels[status], options, hardware, weights, kv,
       runtime: { overheadBytes: runtimeOverheadBytes, fixedOverheadGiB: options.runtimeOverheadGiB, variableOverheadPercent: options.runtimeOverheadPercent, measured: false },
-      memory: { totalEstimatedBytes: knownSum([gpuEstimatedBytes, system.estimatedBytes]), gpuEstimatedBytes, systemEstimatedBytes: system.estimatedBytes, devices, system,
+      memory: { totalEstimatedBytes: knownSum([gpuEstimatedBytes, system.estimatedBytes]), allocatedWeightBytes: knownSum([systemWeightBytes, ...devices.map(device => device.weightsBytes)]), gpuEstimatedBytes, systemEstimatedBytes: system.estimatedBytes, devices, system,
         totalPhysicalGpuBytes: devices.reduce((sum, device) => sum + device.capacityBytes, 0),
         largestAvailableGpuBytes: devices.length ? Math.max(...devices.map(device => device.availableBytes)) : 0,
         pooledGpuMemory: false, effectiveGpuOffloadPercent: gpuShare * 100, effectiveKvGpuPercent: kvGpuShare * 100,
@@ -387,7 +411,7 @@
     if (!Array.isArray(values) || values.length > 128 || !values.every(value => integer(value, 1, 16777216))) throw new TypeError('Context sweep requires at most 128 positive integer lengths, no larger than 16777216.');
     return unique(values).sort((a, b) => a - b).map(contextTokens => {
       const result = analyzeDeployment(report, Object.assign({}, record(options), { contextTokens }), hardware);
-      return { contextTokens, status: result.status, weightsBytes: result.weights ? result.weights.estimatedBytes : null,
+      return { contextTokens, status: result.status, weightsBytes: result.memory ? result.memory.allocatedWeightBytes : null,
         kvBytes: result.kv ? result.kv.bytes : null, runtimeBytes: result.runtime ? result.runtime.overheadBytes : null,
         totalEstimatedBytes: result.memory ? result.memory.totalEstimatedBytes : null,
         gpuEstimatedBytes: result.memory ? result.memory.gpuEstimatedBytes : null,

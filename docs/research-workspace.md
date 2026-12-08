@@ -12,9 +12,9 @@ The acquisition bridge returns a metadata intelligence report. Each snapshot pre
 
 ## Collections and evidence
 
-The Collection view supports text and quoted-phrase matching across IDs, notes, tags, architecture and license metadata. A leading minus excludes a term. Additional controls filter architecture, weight format, tag, pinned/unresolved revision, acquisition/import/fixture source, evidence gaps or conflicts, license text, and total parameter count.
+The Collection view supports text and quoted-phrase matching across IDs, notes, tags, architecture and license metadata. A leading minus excludes a term. Additional controls filter architecture, weight format, tag, pinned/unresolved revision, acquisition/import/fixture source, evidence gaps or conflicts, license text, and parameter count.
 
-Unknown parameter counts do not pass a numerical minimum or maximum. Evidence coverage describes the fraction of tracked fields with information, rather than a probability that model claims are correct. Field provenance, missing evidence, conflicts, explicitly declared parents, and observed revisions remain available alongside the compact summary.
+Unknown parameter counts do not pass a numerical minimum or maximum. Count filters retain stored tensor-element proxies, and primary summaries identify them as proxies; they are not verified unique or trainable parameter counts. The count basis and source remain visible in snapshot detail, comparison tables and dossiers. Explicitly reported counts stay distinct from proxies and unknown bases. For older snapshots, a `model-api.safetensors` source is conservatively treated as a stored-tensor proxy. Evidence coverage describes the fraction of tracked fields with information, rather than a probability that model claims are correct. Field provenance, missing evidence, conflicts, explicitly declared parents, and observed revisions remain available alongside the compact summary.
 
 Notes and tags stay in the browser. Local storage failures retain the current session and give an export path. An unreadable original stored workspace is protected from automatic overwrite; the session can still acquire, compare and export. The app bounds collection count to 16, total snapshots to 128, comparison columns to 8, notes to 8,000 characters, tags to 16, imported files to 4 MiB and persisted JSON to 3 MiB.
 
@@ -22,7 +22,7 @@ Notes and tags stay in the browser. Local storage failures retain the current se
 
 ## Comparisons and revision observations
 
-Select two to eight snapshots to compare architecture, parameter totals, active-parameter metadata, declared context, tokenizer, chat template presence, weight families, license claims, evidence coverage and the current memory scenario. Missing values remain unknown.
+Select two to eight snapshots to compare architecture, parameter counts with their source and basis, active-parameter metadata, declared context, tokenizer, chat template presence, weight families, license claims, evidence coverage and the current memory scenario. Missing values remain unknown. CSV exports use `parameterCount`, `parameterCountBasis`, `parameterCountIsProxy` and `parameterCountSource`; JSON retains the original metadata report including `parameters.total` and its qualification.
 
 When the selection includes multiple revisions of the same exact repository, **Observed revision changes** compares reported fields and repository manifests using the intelligence module. It shows added and removed paths, changed sizes and changed content hashes when observed. The comparison direction follows the selection order. It does not establish commit ancestry, chronology of training, or a complete repository history. Partial manifests may make files appear added or removed; equal file sizes do not establish equal file contents.
 

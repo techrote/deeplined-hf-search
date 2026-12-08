@@ -18,6 +18,17 @@ const included = ['streamlined-hf-model-search.html', ...INPUTS, 'scripts/build-
 git(['ls-files', '--error-unmatch', ...included]);
 if (git(['diff', 'HEAD', '--name-only', '--', ...included])) throw new Error('Commit evaluator source before packaging; source files differ from HEAD.');
 fs.mkdirSync(output, { recursive: true });
+const allowedOutputs = new Set(['index.html', 'source-manifest.json', 'OPEN-ME.txt', ...DOCS.map(name => 'docs/' + name),
+  'fixtures/metadata.json', 'fixtures/deployment.json', 'examples/comparison-dossier.json', 'examples/comparison-dossier.md', 'examples/comparison-table.csv']);
+function checkOutputDirectory(dir = '') {
+  for (const entry of fs.readdirSync(path.join(output, dir), { withFileTypes: true })) {
+    const name = path.posix.join(dir, entry.name);
+    if (entry.isSymbolicLink()) throw new Error('Evaluator output contains a symbolic link: ' + name);
+    if (entry.isDirectory()) checkOutputDirectory(name);
+    else if (!allowedOutputs.has(name)) throw new Error('Evaluator output contains an unrelated file; choose an empty output directory: ' + name);
+  }
+}
+checkOutputDirectory();
 const write = (name, value) => {
   const target = path.join(output, name);
   fs.mkdirSync(path.dirname(target), { recursive: true });

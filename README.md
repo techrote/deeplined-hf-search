@@ -39,7 +39,7 @@ node --test --test-concurrency=1 tests/*-test.cjs tests/gateway-test.mjs
 node tests/phase5-test.js
 ```
 
-Commit the generated HTML and source, then run `node scripts/package-evaluator.cjs`. Packaging refuses source drift and includes the exact commit, tree, application source digest and per-file SHA-256 hashes. The evaluator ZIP contains `index.html`, analysis documentation, the synthetic metadata/deployment fixtures, and example JSON/Markdown/CSV dossiers. Exported dossiers carry the same build identity.
+Commit the generated HTML and source, then run `node scripts/package-evaluator.cjs` and `node scripts/verify-evaluator.cjs`. Packaging refuses source drift and unrelated output files, and includes the exact commit, tree, application source digest and per-file SHA-256 hashes. Verification compares those hashes and the evaluator HTML with the current checkout and confirms the example dossier's build identity and synthetic provenance. The evaluator ZIP contains `index.html`, analysis documentation, the synthetic metadata/deployment fixtures, and example JSON/Markdown/CSV dossiers. Exported dossiers carry the same build identity.
 
 The qualification workflow runs the Node suite, exercises the packaged evaluator in Chromium and Firefox, captures browser evidence, and performs a separate bounded live metadata smoke check. Live availability is reported separately from fixture-based correctness; failures never become invented model evidence. No weights are transferred by these automated checks.
 

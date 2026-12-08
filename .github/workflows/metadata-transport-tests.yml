@@ -2,7 +2,7 @@ name: Model intelligence qualification
 
 on:
   push:
-    branches: [master, model-intelligence-workstation-002]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: model-research-${{ github.event.pull_request.number || github.ref }}
+  group: model-research-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -27,6 +27,7 @@ jobs:
       - run: node --test --test-concurrency=1 tests/*-test.cjs tests/gateway-test.mjs
       - run: node tests/phase5-test.js
       - run: node scripts/package-evaluator.cjs
+      - run: node scripts/verify-evaluator.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: deeplined-workstation-002-${{ github.event.pull_request.head.sha || github.sha }}
@@ -51,6 +52,7 @@ jobs:
       - run: npm install --prefix .ci-browser --no-save --package-lock=false --ignore-scripts playwright@1.65.2
       - run: node .ci-browser/node_modules/playwright/cli.js install --with-deps ${{ matrix.browser }}
       - run: node scripts/package-evaluator.cjs
+      - run: node scripts/verify-evaluator.cjs
       - run: node tests/browser-workstation.cjs
         env:
           NODE_PATH: ${{ github.workspace }}/.ci-browser/node_modules

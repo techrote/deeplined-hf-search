@@ -60,20 +60,20 @@
     return next.href;
   }
   function mergeFiles(siblings, tree) {
-    const files = new Map();
-    for (const entry of [...(Array.isArray(siblings) ? siblings.slice(0, LIMITS.files) : []), ...tree]) {
+    const paths = new Set(), observations = [];
+    for (const entry of [...(Array.isArray(siblings) ? siblings.slice(0, LIMITS.files) : []), ...(Array.isArray(tree) ? tree.slice(0, LIMITS.files) : [])]) {
       if (!object(entry) || (entry.type && entry.type !== "file")) continue;
       const path = entry.path || entry.rfilename;
-      if (!filePath(path) || (!files.has(path) && files.size >= LIMITS.files)) continue;
+      if (!filePath(path) || (!paths.has(path) && paths.size >= LIMITS.files)) continue;
+      paths.add(path);
       const size = entry.size ?? entry.lfs?.size;
-      const old = files.get(path);
       const lfs = object(entry.lfs) ? entry.lfs : {};
       const digest = lfs.oid || lfs.sha256;
-      files.set(path, { path, size: Number.isSafeInteger(size) && size >= 0 ? size : old?.size ?? null,
+      observations.push({ path, size: Number.isSafeInteger(size) && size >= 0 ? size : null,
         ...(typeof digest === "string" && /^[a-f0-9]{64}$/i.test(digest) ? { sha256: digest, lfs: { oid: digest } } : {}),
         ...(typeof entry.oid === "string" && /^[a-f0-9]{40}$/i.test(entry.oid) ? { gitOid: entry.oid, oid: entry.oid } : {}) });
     }
-    return [...files.values()].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+    return observations.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   }
   function createClient(options) {
     if (!options || typeof options.request !== "function" || typeof options.analyze !== "function") {
