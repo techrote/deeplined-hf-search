@@ -170,10 +170,30 @@
     const collection = emptyCollection();
     return { schemaVersion: 1, kind: 'deeplined-research-workspace', pristine: true, collections: [collection], activeCollectionId: collection.id, selectedKeys: [], activeKey: '', hardware: null, options: {} };
   }
+  function validateScenarioFields(hardware, options) {
+    if (hardware !== null && hardware !== undefined) {
+      if (typeof hardware !== 'object' || Array.isArray(hardware)) fail('Hardware settings must be an object.');
+      requireFieldTypes(hardware, ['id', 'label', 'os', 'interconnect'], 'string', 'hardware');
+      requireFieldTypes(hardware, ['systemRamGiB', 'systemReserveGiB', 'gpuReserveGiB'], 'number', 'hardware');
+      if (hardware.gpus !== null && hardware.gpus !== undefined && !Array.isArray(hardware.gpus)) fail('Hardware GPU groups must be an array.');
+      for (const gpu of hardware.gpus || []) {
+        if (!gpu || typeof gpu !== 'object' || Array.isArray(gpu)) fail('Each hardware GPU group must be an object.');
+        requireFieldTypes(gpu, ['name', 'architecture'], 'string', 'hardware GPU');
+        requireFieldTypes(gpu, ['memoryGiB', 'count', 'computeCapability', 'reserveGiB'], 'number', 'hardware GPU');
+      }
+    }
+    if (options !== null && options !== undefined) {
+      if (typeof options !== 'object' || Array.isArray(options)) fail('Scenario options must be an object.');
+      requireFieldTypes(options, ['weightPrecision', 'selectedVariantId', 'kvPrecision', 'kvPlacement', 'runtime', 'multiGpuMode'], 'string', 'options');
+      requireFieldTypes(options, ['customWeightBits', 'quantOverheadPercent', 'contextTokens', 'sequences', 'kvOverheadPercent', 'gpuOffloadPercent', 'selectedDeviceIndex', 'runtimeOverheadGiB', 'runtimeOverheadPercent'], 'number', 'options');
+      requireFieldTypes(options, ['retainHostCopy'], 'boolean', 'options');
+    }
+  }
   function validateWorkspace(input) {
     const source = cloneSafe(input);
     if (!source || source.schemaVersion !== 1 || source.kind !== 'deeplined-research-workspace' || !Array.isArray(source.collections)) fail('Unsupported research collection file.');
     if (source.collections.length < 1 || source.collections.length > LIMITS.collections) fail('Invalid number of research collections.');
+    validateScenarioFields(source.hardware, source.options);
     let count = 0;
     const ids = new Set();
     const collections = source.collections.map(collection => {
@@ -466,6 +486,7 @@
     try { input = JSON.parse(raw); } catch { fail('This file is not valid JSON.'); }
     input = cloneSafe(input);
     if (!input || input.schemaVersion !== 1) fail('Unsupported research file version.');
+    validateScenarioFields(input.hardware, input.options);
     if (input.kind === 'deeplined-research-workspace') {
       const state = validateWorkspace(input);
       for (const collection of state.collections) for (const entry of collection.entries) { entry.imported = true; entry.pinQualified = false; if (entry.sourceKind !== 'fixture') entry.sourceKind = 'imported'; }

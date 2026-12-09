@@ -506,6 +506,18 @@ test('malformed nested report fields cannot break collection rendering through c
   assert.throws(() => R.createRecord(input), /expected number/);
   const evidence = report(); evidence.evidence = [{ field: 'parameters.total', source: { toString: null }, value: 1 }];
   assert.throws(() => R.createRecord(evidence), /expected string/);
+  const unsafe = { toString: null, valueOf: null };
+  for (const hardware of [{ label: unsafe }, { systemRamGiB: unsafe }, { gpus: unsafe }, { gpus: [{ name: unsafe }] }, { gpus: [{ memoryGiB: unsafe }] }, { interconnect: unsafe }]) {
+    const state = R.initialState(); state.hardware = hardware;
+    assert.throws(() => R.parseImport(JSON.stringify(state)), /expected|must be/);
+    assert.throws(() => R.createWorkspaceCheckpoint(state), /expected|must be/);
+  }
+  for (const options of [{ runtime: unsafe }, { weightPrecision: unsafe }, { kvPlacement: unsafe }, { contextTokens: unsafe }, { retainHostCopy: unsafe }]) {
+    const state = R.initialState(); state.options = options;
+    assert.throws(() => R.parseImport(JSON.stringify(state)), /expected/);
+  }
+  const numeric = R.initialState(); numeric.hardware = { systemRamGiB: -1, gpus: [] }; numeric.options = { contextTokens: -1 };
+  assert.equal(R.parseImport(JSON.stringify(numeric)).options.contextTokens, -1, 'Numeric range errors remain available to the estimator.');
 });
 test('malformed imported variant labels and duplicate IDs are rejected atomically', () => {
   const input = report(); input.files.variants[0].label = { toString: 'bad' };
