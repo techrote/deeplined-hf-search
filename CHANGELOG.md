@@ -546,3 +546,23 @@ Single-file, zero-dependency HuggingFace model explorer with 4-level expandable 
 - Applied colour tokens to the newer controls and added search, benchmark/theme and leaderboard tests to the existing CI workflow.
 
 - Fixed retry counts resetting on queue reentry, added stale-backoff rejection, and paced leaderboard pages at one per second after live rate-limit testing.
+
+
+## 261208.01 — Model intelligence workstation 002
+
+- Added evidence-qualified architecture, parameter, quantization, tokenizer/context and lineage analysis, with fourteen explicitly fictional and reproducible metadata fixtures.
+- Added configurable TITAN RTX, Tesla and CPU deployment scenarios, selected-variant weight estimates, conventional KV arithmetic, per-device memory accounting, offload inputs and separate runtime compatibility findings.
+- Added a local research workspace with collections, notes, filters, comparison tables, benchmark-context views, observed revision changes and JSON/Markdown/CSV dossier exports.
+- Added cancellable revision-qualified metadata acquisition through the existing limiter, bounded manifests/configuration, scoped queue cancellation and precise partial-evidence states.
+- Preserved safe Markdown, hierarchy/advanced search, immutable file plans and user-initiated streaming. Imported claims require reacquisition before actionable downloads.
+- Added deterministic standalone generation and a source-matched evaluator package, plus Node, Chromium/Firefox and separate live metadata qualification jobs.
+- Review corrections preserve independent K80 memory, suppress unqualified evidence URLs, withhold unsupported head-dimension guesses, verify combined manifest bounds, reject conflicting revision headers, and prevent timeout-masked concurrency tests.
+- Final joint review retains overlapping-page size/hash conflicts, invalidates contradictory artifact candidates, accounts for FP32 host weights in documented Transformers INT8 offload, validates imported field types, and preserves missing/invalid evaluated-revision claims in benchmark groups.
+- Evaluator verification checks source identity, artifact hashes, source-equivalent HTML and synthetic example provenance. Packaging refuses unrelated files and symbolic links in its output directory.
+- Actual Chromium and Firefox qualification exposed and verified a repair to hardware control labels: visible labels, options and help text now have separate accessible relationships.
+- Added exact-source offline replay for captured live analyzer inputs, with source-hash checks and field/provenance differences. Live acquisition also exercises the same structured benchmark extractor on a public classifier's declared evaluations.
+- Added controlled browser acquisition and incremental save/cancel qualification using intercepted metadata and in-memory writable destinations, without transferring actual model weights.
+- File plans associate shard indexes with the selected directory and basename family, excluding neighboring alternative weight families and retaining warnings for missing or unclassified indexes.
+- Workspace recovery uses compact, bounded backups and atomic admission of aggregate changes; rejected additions and edits preserve the accepted session, while storage failures remain explicit and exportable. Fresh recovery restores scenario settings, rejects malformed field types, and preserves unknown artifact totals through repeated imports.
+- Dossier export preserves snapshot modification timestamps. Qualification now packages the evaluator twice and requires identical complete output trees, including example dossiers and their hashes.
+- Browser pacing qualification records synchronous fetch invocation times in the browser; test-driver arrival times remain diagnostic evidence of transport delay rather than the limiter's clock.

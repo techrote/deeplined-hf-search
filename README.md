@@ -1,4 +1,53 @@
-# A Streamlined Hugging Face Model Search
+# Deeplined · Hugging Face model research
+
+## Model intelligence workstation 002
+
+The research workstation adds a revision-aware workspace above the existing discovery tools. Open `streamlined-hf-model-search.html` directly, or download the **deeplined-workstation-002** evaluator artifact from a successful [qualification run](https://github.com/techrote/deeplined-hf-search/actions/workflows/metadata-transport-tests.yml) and open its `index.html`. Runtime code and reproducible fixtures are embedded; the application has no third-party runtime dependencies.
+
+### Start a research session
+
+1. Select **Research fixtures** to explore fourteen explicitly fictional metadata cases offline, including two observed revisions of the same repository. Fixtures contain no measured benchmark scores and cannot produce live download links.
+2. Enter an exact `owner/model-name` and select **Acquire metadata** to resolve public Hub evidence. Acquisition pins related configurations and file manifests to the confirmed commit SHA. Progress and cancellation remain available throughout.
+3. Save snapshots in local collections, add notes and tags, filter by architecture, quantization, parameter range and evidence, and select up to eight snapshots for comparison.
+4. Open **Deployment** to choose a hardware profile and adjust context, parallel sequences, weight representation, KV precision, offload placement, reserve and runtime allowances. Each estimate exposes its inputs, unknown fields and compatibility findings.
+5. Export a JSON or Markdown dossier, a spreadsheet-safe CSV comparison, a workspace backup, or a revision-pinned file plan. Use **Discover models** to access the existing advanced name/card search and four-level hierarchy; each model has a research action.
+
+### What the workstation records
+
+| Area | Research behavior |
+| --- | --- |
+| Architecture | Decoder, encoder-decoder, multimodal, mixture-of-experts and nonstandard cache structures are identified from available evidence. Missing dimensions remain unknown. |
+| Relationships | Declared base/adapter/derivative relations and observed revision differences retain their source. Locally saved revisions do not establish Git ancestry or complete history. |
+| Quantization | Alternative GGUF files, checkpoint shards, adapters and projector components remain separate. A chosen candidate is not the sum of all weights in the repository. |
+| Tokenizer and context | Tokenizer class, vocabulary, chat-template presence, context declarations, RoPE and sliding-window metadata remain distinct. Templates are data and never executed. |
+| Benchmarks | Reported evaluations are separated by task, dataset, metric, scale and reported evaluation settings. Conflicts and missing evaluated revisions remain visible. There is no invented score or aggregate cross-context ranking. |
+| Hardware | TITAN RTX 24 GiB, Tesla K80, Tesla P40 and CPU-only presets are editable planning scenarios. K80 memory remains per GPU; multiple devices are never treated as one pooled allocation. |
+| Downloads | Qualified snapshots produce immutable file links and a selected-variant plan with relevant sidecars. Imported claims require reacquisition before actionable downloads. Existing incremental, cancellable browser streaming is retained. |
+
+Weight memory, KV cache and runtime compatibility are separate findings. A budget estimate does not prove that a model can execute, that a runtime supports its kernels, or that a particular throughput is achievable. Nonstandard KV layouts, packed parameters, incomplete manifests and adapter-only repositories retain explicit uncertainty. No local model inference is performed by this web application.
+
+Collections persist in the current browser and origin when storage is available. Export a backup for portability; storage failures leave the current session usable and report the need to export. Imports are bounded and preserve existing collections. Imported provenance is retained as an unverified claim until metadata is reacquired.
+
+### Reproduce and qualify a build
+
+The HTML is generated from small, dependency-free source modules while preserving the original standalone application. After a source change:
+
+```sh
+node scripts/build-workstation.cjs
+node scripts/build-workstation.cjs --check
+node --test --test-concurrency=1 tests/*-test.cjs tests/gateway-test.mjs
+node tests/phase5-test.js
+```
+
+Commit the generated HTML and source, then run `node scripts/package-evaluator.cjs` and `node scripts/verify-evaluator.cjs`. Packaging refuses source drift and unrelated output files, and includes the exact commit, tree, application source digest and per-file SHA-256 hashes. Verification compares those hashes and the evaluator HTML with the current checkout and confirms the example dossier's build identity and synthetic provenance. The evaluator ZIP contains `index.html`, analysis documentation, the synthetic metadata/deployment fixtures, and example JSON/Markdown/CSV dossiers. Exported dossiers carry the same build identity.
+
+The qualification workflow runs the Node suite, exercises the packaged evaluator in Chromium and Firefox, captures browser evidence, and performs a separate bounded live metadata smoke check. Live availability is reported separately from fixture-based correctness; failures never become invented model evidence. No weights are transferred by these automated checks.
+
+CI also packages the evaluator twice and compares every file byte-for-byte, including the source manifest and example dossiers. Exporting a dossier preserves each snapshot's recorded modification time; only the dossier's own creation time describes the export.
+
+The live evidence artifact also retains the exact raw analyzer inputs, module hashes and source identity. Replay those observations without network access using `node scripts/replay-metadata.cjs artifacts/live-metadata`. Replay distinguishes an exact-source reproduction from an exploratory comparison against a different analyzer and does not claim to re-run model benchmarks or inference.
+
+Analysis contracts and limits: [metadata intelligence](docs/metadata-intelligence.md), [deployment analysis](docs/deployment-analysis.md), [research workspace](docs/research-workspace.md), [metadata acquisition](docs/metadata-acquisition.md), and [observed metadata replay](docs/metadata-replay.md).
 
 ## Deeplined advanced search
 

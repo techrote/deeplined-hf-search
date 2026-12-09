@@ -132,6 +132,33 @@ test("listing fallback refuses unrelated models", async () => {
   await assert.rejects(h.inspectorFetchModelInfo("Qwen/Qwen3"), /detail unavailable/);
 });
 
+test("research inspection stays on the selected immutable revision", async () => {
+  const revision = "a".repeat(40), calls = [];
+  const h = makeInspector(async url => {
+    calls.push(url);
+    return { id: "Qwen/Qwen3", sha: revision };
+  });
+  const result = await h.inspectorFetchModelInfo("Qwen/Qwen3", revision.toUpperCase());
+  assert.equal(result.partial, false);
+  assert.deepEqual(calls, ["https://huggingface.co/api/models/Qwen/Qwen3/revision/" + revision + "?blobs=true"]);
+});
+
+test("pinned inspection never falls back after a revision or exact-identity failure", async () => {
+  const revision = "a".repeat(40);
+  for (const response of [{ id: "Qwen/Qwen3", sha: "b".repeat(40) }, { id: "qwen/qwen3", sha: revision }, { id: "Qwen/Qwen3" }]) {
+    let count = 0;
+    const h = makeInspector(async () => { count++; return response; });
+    await assert.rejects(h.inspectorFetchModelInfo("Qwen/Qwen3", revision), /selected model snapshot/);
+    assert.equal(count, 1);
+  }
+  let count = 0;
+  const h = makeInspector(async () => { count++; throw new Error("HTTP 404"); });
+  await assert.rejects(h.inspectorFetchModelInfo("Qwen/Qwen3", revision), /404/);
+  assert.equal(count, 1);
+  await assert.rejects(h.inspectorFetchModelInfo("Qwen/Qwen3", "main"), /full commit SHA/);
+  assert.equal(count, 1);
+});
+
 test("both main tables expose Inspect without duplicating lifecycle or external dependencies", () => {
   assert.match(html, /data-inspect-model="\$\{escapeHtml\(m\.id\)\}"/);
   assert.match(html, /data-inspect-model="\$\{escapeHtml\(q\.id\)\}"/);
@@ -144,7 +171,7 @@ test("both main tables expose Inspect without duplicating lifecycle or external 
 
 test("README URL uses the model and a validated revision", () => {
   const section = script[1].split("// ── Model card README reader ──")[1]
-    .split("async function inspectorFetchModelInfo(modelId) {")[0];
+    .split("async function inspectorFetchModelInfo(")[0];
   const sandbox = { URL, document: {}, fetchText: async () => "",
     normalizeInspectorModelId: makeInspector().normalizeInspectorModelId };
   vm.runInNewContext(section +
@@ -174,7 +201,7 @@ function fakeDocument() {
 
 test("README rendering creates safe local headings, lists and tables", () => {
   const section = script[1].split("// ── Model card README reader ──")[1]
-    .split("async function inspectorFetchModelInfo(modelId) {")[0];
+    .split("async function inspectorFetchModelInfo(")[0];
   const doc = fakeDocument();
   const sandbox = { URL, document: doc,
     normalizeInspectorModelId: makeInspector().normalizeInspectorModelId };

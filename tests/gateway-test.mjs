@@ -146,3 +146,47 @@ test("network failures report a bounded gateway error", async () => {
   assert.equal(response.status, 502);
   assert.equal((await response.json()).error, "upstream_unavailable");
 });
+
+test("permits only four bounded JSON configuration filenames at full commit revisions", async () => {
+  const revision = "a".repeat(40);
+  for (const filename of ["config.json", "tokenizer_config.json", "generation_config.json", "adapter_config.json"]) {
+    const { response, calls } = await invoke("/Org/Model/raw/" + revision + "/" + filename, {
+      upstream: new Response('{"model_type":"llama"}', { headers: { "content-type": "application/json", "x-repo-commit": revision } })
+    });
+    assert.equal(response.status, 200);
+    assert.equal(calls[0].init.redirect, "manual");
+    assert.equal(calls[0].init.headers.Accept, "application/json");
+    assert.equal(response.headers.get("x-repo-commit"), revision);
+    assert.deepEqual(await response.json(), { model_type: "llama" });
+  }
+  for (const path of [
+    "/Org/Model/raw/main/config.json", "/Org/Model/raw/" + revision + "/tokenizer.json",
+    "/Org/Model/raw/" + revision + "/model.safetensors.index.json",
+    "/Org/Model/raw/" + revision + "/config.json?download=true",
+    "/Org/Model/raw/" + revision + "/subdir/config.json"
+  ]) {
+    const { response, calls } = await invoke(path);
+    assert.equal(response.status, 400, path);
+    assert.equal(calls.length, 0);
+  }
+  const large = await invoke("/Org/Model/raw/" + revision + "/config.json", {
+    upstream: new Response("x".repeat(1024 * 1024 + 1))
+  });
+  assert.equal(large.response.status, 413);
+});
+
+test("exposes bounded tree pagination and revision headers without widening upstream routing", async () => {
+  const revision = "b".repeat(40);
+  const link = '<https://huggingface.co/api/models/Org/Model/tree/' + revision + '?recursive=true&cursor=next>; rel="next"';
+  const { response } = await invoke("/api/models/Org/Model/tree/" + revision + "?recursive=true", {
+    upstream: new Response("[]", { headers: { Link: link } })
+  });
+  assert.equal(response.headers.get("link"), link);
+  assert.match(response.headers.get("access-control-expose-headers"), /Link/);
+  assert.equal(response.headers.get("x-deeplined-pagination"), "complete");
+  const oversized = await invoke("/api/models/Org/Model/tree/" + revision, {
+    upstream: new Response("[]", { headers: { Link: "x".repeat(8193) } })
+  });
+  assert.equal(oversized.response.headers.get("link"), null);
+  assert.equal(oversized.response.headers.get("x-deeplined-pagination"), null);
+});

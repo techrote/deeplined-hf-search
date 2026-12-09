@@ -1,4 +1,4 @@
-name: Metadata gateway tests
+name: Model intelligence qualification
 
 on:
   push:
@@ -6,19 +6,94 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: model-research-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   node-tests:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test tests/network-transport-test.cjs tests/gateway-test.mjs
-      - run: node --test tests/model-inspector-test.cjs
+      - run: node scripts/build-workstation.cjs --check
+      - run: node --test --test-concurrency=1 tests/*-test.cjs tests/gateway-test.mjs
       - run: node tests/phase5-test.js
-      - run: node tests/regex-search-test.cjs
-      - run: node tests/benchmarks-themes-test.cjs
-      - run: node tests/leaderboard-test.cjs
+      - run: node scripts/package-evaluator.cjs
+      - run: node scripts/verify-evaluator.cjs
+      - name: Verify reproducible evaluator contents
+        run: |
+          node scripts/package-evaluator.cjs dist/reproducibility-check
+          diff -qr dist/deeplined-workstation-002 dist/reproducibility-check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deeplined-workstation-002-${{ github.event.pull_request.head.sha || github.sha }}
+          path: dist/deeplined-workstation-002
+          if-no-files-found: error
+          retention-days: 30
+
+  browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --prefix .ci-browser --no-save --package-lock=false --ignore-scripts playwright@1.65.2
+      - run: node .ci-browser/node_modules/playwright/cli.js install --with-deps ${{ matrix.browser }}
+      - run: node scripts/package-evaluator.cjs
+      - run: node scripts/verify-evaluator.cjs
+      - run: node tests/browser-workstation.cjs
+        env:
+          NODE_PATH: ${{ github.workspace }}/.ci-browser/node_modules
+          BROWSER: ${{ matrix.browser }}
+          APP_HTML: dist/deeplined-workstation-002/index.html
+          EXPECTED_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          CI_SCREENSHOT_PREVIEW: "1"
+      - run: node tests/browser-acquisition.cjs
+        env:
+          NODE_PATH: ${{ github.workspace }}/.ci-browser/node_modules
+          BROWSER: ${{ matrix.browser }}
+          APP_HTML: dist/deeplined-workstation-002/index.html
+          EXPECTED_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence-${{ matrix.browser }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/browser
+          retention-days: 30
+
+  live-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/live-metadata-smoke.cjs
+      - run: |
+          mkdir -p artifacts/live-metadata/replay
+          node scripts/replay-metadata.cjs artifacts/live-metadata --json > artifacts/live-metadata/replay/results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-metadata-evidence-${{ github.event.pull_request.head.sha || github.sha }}
+          path: artifacts/live-metadata
+          retention-days: 30

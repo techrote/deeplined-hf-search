@@ -317,3 +317,18 @@ See docs/api-model-inspector.md for full contracts and acceptance checks.
 Leaderboard imports contact datasets-server.huggingface.co directly even when the optional model-metadata gateway is selected; the gateway allowlist is not expanded. README scans now share master's bounded plain-text reader. Theme tokens also cover the integrated API connection and model-inspector controls.
 
 Leaderboard pages are paced at one per second in addition to shared queue throttling. Queue items retain their retry count and original generation across backoff; retries cannot reset indefinitely or revive stale source requests.
+
+
+## Model intelligence workstation 002
+
+The application remains a single distributable HTML file. Five UMD/browser-compatible research modules and a plain shared-queue implementation live in `src/`, with reproducible inputs in `fixtures/`. A deterministic builder replaces marked inline blocks and computes a SHA-256 digest over the normalized application template and all runtime inputs. A separate packaging step requires committed source, stamps the exact Git commit, and hashes evaluator files. This avoids circular self-hashing while connecting exported dossiers to a reviewable source tree.
+
+The research workspace is independent of the canonical discovery tree. It stores bounded, revision-specific snapshots and explicit local notes, and reaches the discovery UI through a bridge. Capture-phase research actions do not trigger row expansion. Existing tree aggregation and rendering remain authoritative for discovery. Observed snapshots may show metadata/file differences, but do not establish commit ancestry.
+
+Live acquisition resolves exact model identity and SHA, rereads details at that revision, and requests only allowlisted JSON configuration and bounded file-tree metadata. All requests use the existing shared limiter. Cancellable consumers receive independent queue keys; the timeout includes body reads. Retry timers and controllers remain tracked until cleanup, preventing cancelled work from reappearing. Dispatch schedules another rate-gated dequeue when work remains so the five-request concurrency allowance is usable without exceeding one dispatch per 250 ms.
+
+A manifest can be incomplete because of missing/hidden pagination, request failure, unsafe cursor, conflicting revision headers, page cap or combined file cap. These states survive normalization and exports. Model weights are never fetched automatically. Explicit inspector actions retain incremental streaming and cancellation.
+
+Metadata intelligence and hardware analysis are pure functions. They distinguish reported values, inference, conflicts and missing evidence. Quantized alternatives, adapter scope and total versus active expert parameters cannot silently become whole-model resident memory. Conventional KV arithmetic requires enough architecture geometry; unknown cache layouts remain unknown. Runtime capability findings are independent from capacity arithmetic.
+
+Local imports preserve user research without inheriting acquisition trust. Imports are bounded, reject hostile structures, and require reacquisition before actionable pinned links. Benchmark comparison retains exact evaluation context and evaluated revision claims, never a synthetic cross-context score. The UI uses text nodes and safe DOM construction for untrusted content.

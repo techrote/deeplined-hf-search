@@ -1,3 +1,7 @@
 code-review-1.md
 code-review-2.md
 .streamlined-hf-model-search.html.swp
+dist/
+artifacts/
+.ci-browser/
+node_modules/
