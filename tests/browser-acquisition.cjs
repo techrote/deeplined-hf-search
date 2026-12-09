@@ -19,6 +19,7 @@ const entries = [
 const model = { id: ID, sha: SHA, pipeline_tag: 'text-generation', siblings: entries.map(file => ({ rfilename: file.path, size: file.size })),
   cardData: { license: 'test-fixture-only' }, safetensors: { total: 1000, parameters: { F16: 1000 } } };
 const results = [], pageErrors = [], requests = [], unexpected = [];
+let acquisitionDispatches = [];
 let browser, server, page, heldRoute, releaseHeldRequest;
 const heldRequest = new Promise(resolve => { releaseHeldRequest = resolve; });
 async function check(name, action) {
@@ -59,6 +60,7 @@ async function check(name, action) {
   await context.addInitScript(({ id, sha, weight }) => {
     const originalFetch = window.fetch.bind(window);
     const target = 'https://huggingface.co/' + id + '/resolve/' + sha + '/' + weight + '?download=true';
+    window.__metadataDispatches = [];
     window.__streamTest = { mode: 'complete', calls: [], sinks: [], requests: [] };
     window.showSaveFilePicker = async options => {
       const sink = { chunks: [], closed: false, aborted: false };
@@ -67,7 +69,10 @@ async function check(name, action) {
         close: async () => { sink.closed = true; }, abort: async () => { sink.aborted = true; } }) };
     };
     window.fetch = (url, options) => {
-      if (String(url) !== target) return originalFetch(url, options);
+      if (String(url) !== target) {
+        if (String(url).startsWith('https://huggingface.co/')) window.__metadataDispatches.push({ url: String(url), time: Date.now(), monotonicMs: performance.now() });
+        return originalFetch(url, options);
+      }
       const state = window.__streamTest;
       state.requests.push({ url: String(url), method: options.method, credentials: options.credentials, redirect: options.redirect });
       const body = new ReadableStream({ start(controller) {
@@ -91,7 +96,12 @@ async function check(name, action) {
     assert.equal(requests.length, 6);
     assert.equal(requests[0].url, 'https://huggingface.co/api/models/' + ID + '?blobs=true');
     assert.ok(requests.slice(1).every(request => request.url.includes(SHA)));
-    for (let i = 1; i < requests.length; i++) assert.ok(requests[i].time - requests[i - 1].time >= 240, 'Shared rate gate dispatched too quickly.');
+    acquisitionDispatches = await page.evaluate(() => window.__metadataDispatches);
+    assert.deepEqual(acquisitionDispatches.map(request => request.url), requests.map(request => request.url));
+    for (let i = 1; i < acquisitionDispatches.length; i++) {
+      const gap = acquisitionDispatches[i].monotonicMs - acquisitionDispatches[i - 1].monotonicMs;
+      assert.ok(gap >= 250, 'Shared rate gate browser fetch gap was ' + gap + ' ms.');
+    }
   });
   await check('single-snapshot context sensitivity displays real estimator outputs and limits', async () => {
     await page.locator('#dlw-tab-deployment').click();
@@ -149,12 +159,13 @@ async function check(name, action) {
   });
   assert.deepEqual(pageErrors, []); assert.deepEqual(unexpected, []);
   fs.writeFileSync(path.join(artifactDir, 'results.json'), JSON.stringify({ status: 'PASS', browser: engine, browserVersion: browser.version(),
-    sourceCommit: process.env.EXPECTED_SOURCE_COMMIT || null, results, pageErrors, requests,
+    sourceCommit: process.env.EXPECTED_SOURCE_COMMIT || null, results, pageErrors, requests, acquisitionDispatches,
+    timingBasis: 'Initial acquisition pacing uses performance.now at synchronous browser fetch invocation. Test-driver route arrival timestamps are retained separately and include browser/network/IPC delay.',
     qualification: 'Controlled test responses and in-memory writable sinks. No live Hub or real model weight transfer; no native file-permission qualification.' }, null, 2));
   console.log(JSON.stringify({ status: 'PASS', browser: engine, checks: results.length, interceptedMetadataRequests: requests.length }));
 })().catch(async error => {
   console.error(error.stack || error.message); fs.mkdirSync(artifactDir, { recursive: true });
   if (page) await page.screenshot({ path: path.join(artifactDir, 'failure.png'), fullPage: true }).catch(() => {});
-  fs.writeFileSync(path.join(artifactDir, 'results.json'), JSON.stringify({ status: 'FAIL', browser: engine, error: error.message, results, pageErrors, requests, unexpected }, null, 2));
+  fs.writeFileSync(path.join(artifactDir, 'results.json'), JSON.stringify({ status: 'FAIL', browser: engine, error: error.message, results, pageErrors, requests, acquisitionDispatches, unexpected }, null, 2));
   process.exitCode = 1;
 }).finally(async () => { if (browser) await browser.close(); if (server) await new Promise(resolve => server.close(resolve)); });
