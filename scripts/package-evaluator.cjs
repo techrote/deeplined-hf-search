@@ -12,7 +12,7 @@ const output = path.resolve(process.argv[2] || path.join(root, 'dist', 'deepline
 const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const sourceCommit = git(['rev-parse', 'HEAD']);
 const info = build({ check: true });
-const DOCS = ['metadata-intelligence.md', 'deployment-analysis.md', 'research-workspace.md', 'metadata-acquisition.md'];
+const DOCS = ['metadata-intelligence.md', 'deployment-analysis.md', 'research-workspace.md', 'metadata-acquisition.md', 'metadata-replay.md'];
 const included = ['streamlined-hf-model-search.html', ...INPUTS, 'scripts/build-workstation.cjs', 'scripts/package-evaluator.cjs',
   'fixtures/deployment/scenarios.json', ...DOCS.map(name => 'docs/' + name)];
 git(['ls-files', '--error-unmatch', ...included]);

@@ -174,4 +174,6 @@ node --test tests/intelligence-test.cjs
 
 The suite checks schema interpretation, numerical distinctions, unsupported cache layouts, revision/identity consistency, conflicting evidence, packed tensors, adapters, content hashes, filename safety, tokenizer sentinels, template nonexecution, immutable inputs, prototype-shaped metadata, bounded counts, and fixture labelling. It runs the same module in CommonJS and browser-global modes.
 
+Captured public acquisitions can also be replayed from their exact raw inputs without contacting the Hub. See [offline observed-metadata replay](metadata-replay.md) for the artifact contract, source-commit and analyzer-hash checks, field-level comparison, and the explicitly excluded benchmark/deployment wrappers.
+
 The module intentionally does not manufacture evaluation results. The application continues to use its separate benchmark extractor and exact evaluation-context keys. Model metadata availability and hardware estimates must not be used as substitutes for benchmark evidence.

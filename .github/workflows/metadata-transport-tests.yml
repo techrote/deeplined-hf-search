@@ -60,6 +60,12 @@ jobs:
           APP_HTML: dist/deeplined-workstation-002/index.html
           EXPECTED_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           CI_SCREENSHOT_PREVIEW: "1"
+      - run: node tests/browser-acquisition.cjs
+        env:
+          NODE_PATH: ${{ github.workspace }}/.ci-browser/node_modules
+          BROWSER: ${{ matrix.browser }}
+          APP_HTML: dist/deeplined-workstation-002/index.html
+          EXPECTED_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -78,6 +84,9 @@ jobs:
         with:
           node-version: "22"
       - run: node scripts/live-metadata-smoke.cjs
+      - run: |
+          mkdir -p artifacts/live-metadata/replay
+          node scripts/replay-metadata.cjs artifacts/live-metadata --json > artifacts/live-metadata/replay/results.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

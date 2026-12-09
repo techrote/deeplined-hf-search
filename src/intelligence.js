@@ -265,11 +265,11 @@
 
     const dtypeCounts = {};
     const dtypeKeys = Object.keys(record(safetensors.parameters));
-    const incompleteDtypeCounts = dtypeKeys.length > 64 || dtypeKeys.some(key => ['__proto__', 'constructor', 'prototype'].includes(key) || integer(safetensors.parameters[key], 0) === null);
+    const incompleteDtypeCounts = dtypeKeys.length > 64 || dtypeKeys.some(key => key.length > 32 || ['__proto__', 'constructor', 'prototype'].includes(key) || integer(safetensors.parameters[key], 0) === null);
     for (const key of dtypeKeys.slice(0, 64)) {
-      if (['__proto__', 'constructor', 'prototype'].includes(key)) continue;
+      if (key.length > 32 || ['__proto__', 'constructor', 'prototype'].includes(key)) continue;
       const count = integer(safetensors.parameters[key], 0);
-      if (count !== null) dtypeCounts[key.slice(0, 32)] = count;
+      if (count !== null) dtypeCounts[key] = count;
     }
     const counts = Object.values(dtypeCounts);
     const sumCount = counts.length && !incompleteDtypeCounts ? counts.reduce((sum, value) => sum + value, 0) : null;

@@ -346,6 +346,30 @@ test('sharded variants include their associated weight index without selecting a
   assert.ok(!plan.files.some(file => file.path === 'pytorch_model.bin.index.json'));
   assert.ok(!plan.files.some(file => file.path === 'pytorch_model.bin'));
 });
+test('index companions stay within the selected safetensors or bin shard family', () => {
+  for (const [extension, family, alternate] of [['safetensors', 'model-F16', 'model-Q4'], ['bin', 'pytorch_model', 'pytorch_model-Q4']]) {
+    const input = report(), shards = ['00001', '00002'].map(number => 'weights/' + family + '-' + number + '-of-00002.' + extension);
+    const index = 'weights/' + family + '.' + extension + '.index.json', otherIndex = 'weights/' + alternate + '.' + extension + '.index.json';
+    input.files.entries = [
+      ...shards.map(path => ({ path, size: 1000 })), { path: index, size: 200 }, { path: otherIndex, size: 200 },
+      { path: 'weights/' + alternate + '-00001-of-00002.' + extension, size: 500 }, { path: 'weights/' + alternate + '-00002-of-00002.' + extension, size: 500 }
+    ];
+    input.files.variants = [{ id: 'selected', role: 'model', format: extension, files: shards, bytes: 2000, complete: true }];
+    const selected = R.createDownloadPlan(R.createRecord(input), 'selected');
+    assert.deepEqual(selected.files.filter(file => file.path.endsWith('.index.json')).map(file => file.path), [index]);
+    assert.ok(!selected.files.some(file => file.path.includes(alternate)));
+    input.files.entries = input.files.entries.filter(file => file.path !== index);
+    const missing = R.createDownloadPlan(R.createRecord(input), 'selected');
+    assert.equal(missing.files.filter(file => file.path.endsWith('.index.json')).length, 0);
+    assert.ok(missing.warnings.some(warning => /matching shard index.*not included.*incomplete/i.test(warning)));
+    const unclassified = ['weights/chunk-a.' + extension, 'weights/chunk-b.' + extension];
+    input.files.entries = [...unclassified.map(path => ({ path, size: 1000 })), { path: index, size: 200 }];
+    input.files.variants[0].files = unclassified;
+    const unknown = R.createDownloadPlan(R.createRecord(input), 'selected');
+    assert.equal(unknown.files.filter(file => file.path.endsWith('.index.json')).length, 0);
+    assert.ok(unknown.warnings.some(warning => /index association.*unverified.*incomplete/i.test(warning)));
+  }
+});
 test('adapter plans retain adapter configuration and additional-base warning', () => {
   const input = report();
   input.files.entries = [{ path: 'adapter_model.safetensors', size: 1000 }, { path: 'adapter_config.json', size: 200 }];

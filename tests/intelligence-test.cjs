@@ -563,6 +563,17 @@ test('malformed dtype counts cannot be silently dropped to fabricate a partial t
   assert.ok(result.warnings.some(value => /partial counts are not summed/.test(value)));
 });
 
+test('overlong dtype keys cannot collide through truncation and fabricate a smaller total', () => {
+  const input = liveShape();
+  const prefix = 'UNREGISTERED_DTYPE_'.padEnd(32, 'X');
+  input.model.safetensors = { parameters: { [prefix + 'A']: 100, [prefix + 'B']: 200 } };
+  const result = intelligence.analyzeModel(input);
+  assert.equal(result.parameters.total, null);
+  assert.equal(result.parameters.storedTensorElements, null);
+  assert.deepEqual(result.parameters.dtypeCounts, {});
+  assert.ok(result.warnings.some(value => /partial counts are not summed/.test(value)));
+});
+
 test('unknown quantization layouts keep packed-tensor counts separate', () => {
   const input = liveShape(); input.config.quantization_config = { quant_method: 'unregistered_packing' };
   assert.equal(intelligence.analyzeModel(input).parameters.total, null);

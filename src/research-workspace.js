@@ -349,14 +349,19 @@
     const report = record.report, variant = report.files.variants.find(item => item.id === variantId);
     if (!variant) fail('Select one weight variant for a download plan.');
     const selected = new Set(variant.files);
+    const indexedWeights = variant.files.filter(path => /\.(?:safetensors|bin)$/i.test(path)), expectedIndexes = new Set();
+    let unclassifiedWeights = 0;
+    for (const path of indexedWeights) {
+      const shard = path.match(/^(.+)-(\d+)-of-(\d+)(\.(?:safetensors|bin))$/i);
+      if (shard && Number.isSafeInteger(Number(shard[2])) && Number(shard[2]) > 0 && Number.isSafeInteger(Number(shard[3])) && Number(shard[3]) >= Number(shard[2])) expectedIndexes.add(shard[1] + shard[4] + '.index.json');
+      else unclassifiedWeights++;
+    }
     if (options.includeCompanions !== false) {
       const directories = new Set(variant.files.map(path => path.slice(0, path.lastIndexOf('/') + 1)));
-      const safetensors = variant.files.some(path => /\.safetensors$/i.test(path));
-      const pytorch = variant.files.some(path => /\.bin$/i.test(path));
       for (const entry of report.files.entries) {
         const directory = entry.path.slice(0, entry.path.lastIndexOf('/') + 1), basename = entry.path.slice(directory.length);
         if (/^(?:config\.json|generation_config\.json|tokenizer(?:_config)?\.json|special_tokens_map\.json|added_tokens\.json|tokenizer\.model|spiece\.model|vocab\.(?:json|txt)|merges\.txt|README\.md)$/i.test(basename) && (directory === '' || directories.has(directory))) selected.add(entry.path);
-        if (directories.has(directory) && (safetensors && /\.safetensors\.index\.json$/i.test(basename) || pytorch && /\.bin\.index\.json$/i.test(basename))) selected.add(entry.path);
+        if (expectedIndexes.has(entry.path)) selected.add(entry.path);
         if ((variant.role === 'adapter' || variant.files.some(path => /(?:^|\/)adapter_model\./i.test(path))) && directories.has(directory) && basename === 'adapter_config.json') selected.add(entry.path);
       }
     }
@@ -364,6 +369,8 @@
     const actionable = Boolean(record.sourceKind === 'live' && !record.imported && record.pinQualified && report.pinned && SHA.test(report.revision || ''));
     const files = report.files.entries.filter(entry => selected.has(entry.path)).map(entry => ({ path: entry.path, bytes: entry.size, url: actionable ? pinnedFileURL(report, entry.path) : null }));
     const warnings = [];
+    for (const path of expectedIndexes) if (!files.some(file => file.path === path)) warnings.push('Matching shard index ' + path + ' is not included; this file plan may be incomplete.');
+    if (indexedWeights.length > 1 && unclassifiedWeights) warnings.push('Shard index association is unverified for selected nonstandard weight filenames; no unrelated index is assumed, and this file plan may be incomplete.');
     if (!report.pinned) warnings.push('Revision is unresolved. Acquire a 40-character source revision before downloading.');
     if (record.sourceKind === 'fixture') warnings.push('Synthetic fixture: no network download links are generated.');
     if (variant.complete !== true) warnings.push('The selected variant has not been established as a complete weight set.');

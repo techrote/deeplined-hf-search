@@ -9,7 +9,7 @@ const directory = path.resolve(process.argv[2] || path.join(root, 'dist', 'deepl
 const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const sources = ['streamlined-hf-model-search.html', ...INPUTS, 'scripts/build-workstation.cjs',
   'scripts/package-evaluator.cjs', 'scripts/verify-evaluator.cjs', 'fixtures/deployment/scenarios.json',
-  ...['metadata-intelligence.md', 'deployment-analysis.md', 'research-workspace.md', 'metadata-acquisition.md'].map(name => 'docs/' + name)];
+  ...['metadata-intelligence.md', 'deployment-analysis.md', 'research-workspace.md', 'metadata-acquisition.md', 'metadata-replay.md'].map(name => 'docs/' + name)];
 git(['ls-files', '--error-unmatch', ...sources]);
 if (git(['diff', 'HEAD', '--name-only', '--', ...sources])) throw new Error('Evaluator source differs from the committed checkout.');
 const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'source-manifest.json'), 'utf8'));
@@ -21,10 +21,10 @@ if (manifest.sourceCommit !== git(['rev-parse', 'HEAD']) || manifest.sourceTree 
 }
 const built = build({ check: true });
 if (manifest.sourceDigest !== built.sourceDigest || manifest.appVersion !== built.version) throw new Error('Evaluator application source digest differs.');
-if (!Array.isArray(manifest.files) || manifest.files.length !== 11) throw new Error('Unexpected evaluator file set.');
 const expectedPaths = new Set(['index.html', 'OPEN-ME.txt', 'docs/metadata-intelligence.md', 'docs/deployment-analysis.md',
-  'docs/research-workspace.md', 'docs/metadata-acquisition.md', 'fixtures/metadata.json', 'fixtures/deployment.json',
+  'docs/research-workspace.md', 'docs/metadata-acquisition.md', 'docs/metadata-replay.md', 'fixtures/metadata.json', 'fixtures/deployment.json',
   'examples/comparison-dossier.json', 'examples/comparison-dossier.md', 'examples/comparison-table.csv']);
+if (!Array.isArray(manifest.files) || manifest.files.length !== expectedPaths.size) throw new Error('Unexpected evaluator file set.');
 const seen = new Set();
 for (const file of manifest.files) {
   if (!file || !expectedPaths.has(file.path) || seen.has(file.path) || !Number.isSafeInteger(file.bytes) || file.bytes < 0 ||
