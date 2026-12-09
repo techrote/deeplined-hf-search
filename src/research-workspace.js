@@ -449,7 +449,7 @@
   }
   function buildDossier(records, context = {}) {
     if (!Array.isArray(records) || !records.length || records.length > LIMITS.snapshots) fail('Choose at least one model snapshot for the dossier.');
-    const normalized = records.map(record => createRecord(record.report, record));
+    const normalized = records.map(record => createRecord(record.report, { ...record, now: record.updatedAt }));
     return { schemaVersion: 1, kind: 'deeplined-research-dossier', title: text(context.title, 80) || 'Model research comparison', createdAt: context.createdAt || new Date().toISOString(), build: cloneSafe(context.build || {}), hardware: cloneSafe(context.hardware || null), options: cloneSafe(context.options || {}), snapshots: normalized, analysis: cloneSafe(context.analyses || []), revisionComparisons: cloneSafe(context.revisionComparisons || []), benchmarkContexts: benchmarkContexts(normalized), scope: 'Revision-specific metadata research and conditional memory estimates. No runtime execution or throughput qualification is implied.', notes: ['Missing evidence remains unknown.', 'Benchmarks are publisher reports. Exact contexts remain separate; no synthetic ranking or parent-score inheritance.', 'Synthetic fixture snapshots are examples and cannot establish real model properties.', 'Dossiers may contain private local notes; review before sharing.'] };
   }
   function exportCSV(dossier) {

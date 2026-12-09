@@ -304,6 +304,18 @@ test('dossiers preserve source identity, hardware inputs, notes and nulls', () =
   assert.equal(dossier.options.contextTokens, 8192);
   assert.ok(R.exportCSV(dossier).includes('Trial needed'));
 });
+test('fixed-context dossiers preserve saved timestamps and export identical bytes', () => {
+  const entry = record({}, { addedAt: '2024-01-02T03:04:05.000Z', now: '2024-02-03T04:05:06.000Z', notes: 'Saved research observation.' });
+  const context = { title: 'Reproducible dossier', createdAt: '2026-12-08T00:00:00.000Z', build: { sourceCommit: SHA_A }, hardware: { id: 'cpu', systemRamGiB: 32, gpus: [] }, options: { contextTokens: 4096 } };
+  const original = JSON.stringify(entry), first = R.buildDossier([entry], context), second = R.buildDossier([entry], context);
+  assert.equal(first.snapshots[0].addedAt, entry.addedAt);
+  assert.equal(first.snapshots[0].updatedAt, entry.updatedAt);
+  assert.equal(first.createdAt, context.createdAt);
+  assert.equal(JSON.stringify(first), JSON.stringify(second));
+  assert.equal(R.exportMarkdown(first), R.exportMarkdown(second));
+  assert.equal(R.exportCSV(first), R.exportCSV(second));
+  assert.equal(JSON.stringify(entry), original);
+});
 test('dossier import creates an explicitly unverified new collection', () => {
   const dossier = R.buildDossier([record({}, { tags: ['shortlist'], notes: 'notes' })], { title: 'Review these' });
   const imported = R.parseImport(JSON.stringify(dossier));

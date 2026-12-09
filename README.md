@@ -43,6 +43,8 @@ Commit the generated HTML and source, then run `node scripts/package-evaluator.c
 
 The qualification workflow runs the Node suite, exercises the packaged evaluator in Chromium and Firefox, captures browser evidence, and performs a separate bounded live metadata smoke check. Live availability is reported separately from fixture-based correctness; failures never become invented model evidence. No weights are transferred by these automated checks.
 
+CI also packages the evaluator twice and compares every file byte-for-byte, including the source manifest and example dossiers. Exporting a dossier preserves each snapshot's recorded modification time; only the dossier's own creation time describes the export.
+
 The live evidence artifact also retains the exact raw analyzer inputs, module hashes and source identity. Replay those observations without network access using `node scripts/replay-metadata.cjs artifacts/live-metadata`. Replay distinguishes an exact-source reproduction from an exploratory comparison against a different analyzer and does not claim to re-run model benchmarks or inference.
 
 Analysis contracts and limits: [metadata intelligence](docs/metadata-intelligence.md), [deployment analysis](docs/deployment-analysis.md), [research workspace](docs/research-workspace.md), [metadata acquisition](docs/metadata-acquisition.md), and [observed metadata replay](docs/metadata-replay.md).

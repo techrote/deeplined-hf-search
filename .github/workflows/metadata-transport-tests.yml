@@ -28,6 +28,10 @@ jobs:
       - run: node tests/phase5-test.js
       - run: node scripts/package-evaluator.cjs
       - run: node scripts/verify-evaluator.cjs
+      - name: Verify reproducible evaluator contents
+        run: |
+          node scripts/package-evaluator.cjs dist/reproducibility-check
+          diff -qr dist/deeplined-workstation-002 dist/reproducibility-check
       - uses: actions/upload-artifact@v4
         with:
           name: deeplined-workstation-002-${{ github.event.pull_request.head.sha || github.sha }}
