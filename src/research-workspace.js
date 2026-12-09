@@ -6,7 +6,7 @@
   'use strict';
   const SCHEMA_VERSION = 1;
   const STORAGE_KEY = 'deeplined-research-workstation-v1';
-  const LIMITS = Object.freeze({ collections: 16, snapshots: 128, comparison: 8, importBytes: 4194304, storageBytes: 3145728, notes: 8000, tags: 16, files: 4000, benchmarks: 1000 });
+  const LIMITS = Object.freeze({ collections: 16, snapshots: 128, comparison: 8, importBytes: 4194304, storageBytes: 3145728, workspaceBytes: 3932160, notes: 8000, tags: 16, files: 4000, benchmarks: 1000 });
   const SHA = /^[a-f0-9]{40}$/i;
   const MODEL_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}\/[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
   const DENIED_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
@@ -42,6 +42,27 @@
       return out;
     };
     return copy(value, 0);
+  }
+  function preparePortable(value, maxBytes = LIMITS.importBytes) {
+    const snapshot = cloneSafe(value), raw = JSON.stringify(snapshot);
+    if (utf8Size(raw) > maxBytes) fail('Portable research data exceeds the ' + (maxBytes / 1048576) + ' MiB limit. Export retained work and remove snapshots before adding more.');
+    return { snapshot, raw };
+  }
+  function prepareWorkspace(state) {
+    const prepared = preparePortable(state, LIMITS.workspaceBytes);
+    const recovered = mergeImportedWorkspace(initialState(), parseImport(prepared.raw));
+    preparePortable(recovered, LIMITS.workspaceBytes);
+    return prepared;
+  }
+  function exportWorkspace(state) { return prepareWorkspace(state).raw; }
+  function createWorkspaceCheckpoint(state) {
+    let accepted;
+    const commit = candidate => {
+      const next = prepareWorkspace(candidate);
+      accepted = next; return next.raw;
+    };
+    commit(state);
+    return Object.freeze({ commit, restore: () => cloneSafe(accepted.snapshot), serialize: () => accepted.raw });
   }
   function validModelId(value) { return typeof value === 'string' && MODEL_ID.test(value) && value.split('/').every(part => part !== '.' && part !== '..'); }
   function validPath(path) { return typeof path === 'string' && path.length > 0 && path.length <= 1024 && !/[\u0000-\u001f\u007f\\]/.test(path) && path.split('/').every(part => part && part !== '.' && part !== '..'); }
@@ -122,9 +143,10 @@
       if (dropped) notes.push('Invalid, absent or duplicate variant members were removed; completeness is not qualified.');
       if (declaredConflict) notes.push('Declared aggregate bytes contradict the retained manifest; aggregate size is not qualified.');
       if (compromised) report.warnings.push('Variant ' + variant.id + ': inconsistent membership or byte totals; complete model size is unavailable.');
-      return { ...variant, files, knownBytes, bytes: !compromised && allKnown ? knownBytes : null, complete: compromised ? false : variant.complete, evidenceStatus: declaredConflict ? 'conflicting' : variant.evidenceStatus, notes };
+      return { ...variant, files, knownBytes, bytes: !compromised && allKnown && !(variant.bytes === null && variant.complete === false) ? knownBytes : null, complete: compromised ? false : variant.complete, evidenceStatus: declaredConflict ? 'conflicting' : variant.evidenceStatus, notes: [...new Set(notes)] };
     });
     report.quantization.variants = report.files.variants;
+    report.warnings = [...new Set(report.warnings.map(warning => warning.slice(0, 2000)))];
     report.benchmarks = report.benchmarks.filter(score => score && finite(score.value) && typeof score.context === 'string' && score.context.length <= 20000 && typeof score.label === 'string').map(score => ({ ...score, label: score.label.slice(0, 500), sourceURL: safeURL(score.sourceURL) || '' }));
     for (const item of report.evidence) if (item && typeof item === 'object') requireFieldTypes(item, ['field', 'status', 'source', 'path', 'note', 'url'], 'string', 'evidence');
     for (const field of ['missing', 'conflicting', 'unverified']) report.completeness[field] = Array.isArray(report.completeness[field]) ? report.completeness[field].filter(item => typeof item === 'string') : [];
@@ -146,7 +168,7 @@
   }
   function initialState() {
     const collection = emptyCollection();
-    return { schemaVersion: 1, kind: 'deeplined-research-workspace', collections: [collection], activeCollectionId: collection.id, selectedKeys: [], activeKey: '', hardware: null, options: {} };
+    return { schemaVersion: 1, kind: 'deeplined-research-workspace', pristine: true, collections: [collection], activeCollectionId: collection.id, selectedKeys: [], activeKey: '', hardware: null, options: {} };
   }
   function validateWorkspace(input) {
     const source = cloneSafe(input);
@@ -172,32 +194,33 @@
     const activeCollectionId = ids.has(source.activeCollectionId) ? source.activeCollectionId : collections[0].id;
     const active = collections.find(collection => collection.id === activeCollectionId);
     const selectedKeys = [...new Set(Array.isArray(source.selectedKeys) ? source.selectedKeys : [])].filter(key => active.entries.some(entry => entry.key === key)).slice(0, LIMITS.comparison);
-    return { schemaVersion: 1, kind: source.kind, collections, activeCollectionId, selectedKeys, activeKey: active.entries.some(entry => entry.key === source.activeKey) ? source.activeKey : active.entries[0]?.key || '', hardware: source.hardware && typeof source.hardware === 'object' ? source.hardware : null, options: source.options && typeof source.options === 'object' ? source.options : {} };
+    return preparePortable({ schemaVersion: 1, kind: source.kind, pristine: source.pristine === true && collections.length === 1 && collections[0].title === 'Local research' && collections[0].entries.length === 0, collections, activeCollectionId, selectedKeys, activeKey: active.entries.some(entry => entry.key === source.activeKey) ? source.activeKey : active.entries[0]?.key || '', hardware: source.hardware && typeof source.hardware === 'object' ? source.hardware : null, options: source.options && typeof source.options === 'object' ? source.options : {} }).snapshot;
   }
-  function storageAdapter(storage) {
+  function storageAdapter(storage, initialize = state => state) {
     let protectedOriginal = false;
+    const admitted = state => createWorkspaceCheckpoint(initialize(state)).restore();
     return {
       load() {
         try {
           const raw = storage?.getItem(STORAGE_KEY);
-          if (!raw) return { state: initialState(), persistent: Boolean(storage), message: storage ? 'Saved on this browser.' : 'Session only. Export a dossier to keep your work.' };
+          if (!raw) return { state: admitted(initialState()), persistent: Boolean(storage), message: storage ? 'Saved on this browser.' : 'Session only. Use Backup all to export your work.' };
           if (utf8Size(raw) > LIMITS.storageBytes) fail('Saved research exceeds the local storage limit.');
-          return { state: validateWorkspace(JSON.parse(raw)), persistent: true, message: 'Saved on this browser.' };
+          return { state: admitted(validateWorkspace(JSON.parse(raw))), persistent: true, message: 'Saved on this browser.' };
         } catch (error) {
           protectedOriginal = true;
-          return { state: initialState(), persistent: false, message: 'Local research could not be restored: ' + error.message + ' Original storage is protected from overwrite; this session can be exported.' };
+          return { state: admitted(initialState()), persistent: false, message: 'Local research could not be restored: ' + error.message + ' Original storage is protected from overwrite; this session can be exported.' };
         }
       },
       save(state) {
         try {
           if (protectedOriginal) fail('Unreadable original storage is protected from overwrite.');
           if (!storage) fail('Browser storage is unavailable.');
-          const raw = JSON.stringify(state);
+          const raw = exportWorkspace(state);
           if (utf8Size(raw) > LIMITS.storageBytes) fail('The local research storage limit was reached.');
           storage.setItem(STORAGE_KEY, raw);
           return { persistent: true, message: 'Saved on this browser.' };
         } catch (error) {
-          return { persistent: false, message: error.message + ' Your current session is retained; export a dossier.' };
+          return { persistent: false, message: error.message + ' Your current session is retained; use Backup all to export it.' };
         }
       }
     };
@@ -206,9 +229,11 @@
   function upsertRecord(state, record) {
     const collection = findCollection(state);
     const existing = collection.entries.find(entry => entry.key === record.key);
-    if (existing) { existing.report = record.report; existing.sourceKind = record.sourceKind; existing.imported = record.imported; existing.pinQualified = record.pinQualified; existing.updatedAt = record.updatedAt; return existing; }
-    if (state.collections.reduce((sum, item) => sum + item.entries.length, 0) >= LIMITS.snapshots) fail('The workspace has reached its ' + LIMITS.snapshots + ' snapshot limit. Export or remove some entries first.');
-    collection.entries.unshift(record); return record;
+    if (!existing && state.collections.reduce((sum, item) => sum + item.entries.length, 0) >= LIMITS.snapshots) fail('The workspace has reached its ' + LIMITS.snapshots + ' snapshot limit. Export or remove some entries first.');
+    const stored = existing ? { ...existing, report: record.report, sourceKind: record.sourceKind, imported: record.imported, pinQualified: record.pinQualified, updatedAt: record.updatedAt } : record;
+    const entries = existing ? collection.entries.map(entry => entry === existing ? stored : entry) : [stored, ...collection.entries];
+    prepareWorkspace({ ...state, pristine: false, collections: state.collections.map(item => item === collection ? { ...collection, entries } : item) });
+    collection.entries = entries; state.pristine = false; return stored;
   }
   function reportedLicense(report) {
     const license = report.license || report.modelCard?.license;
@@ -444,7 +469,7 @@
     if (input.kind === 'deeplined-research-workspace') {
       const state = validateWorkspace(input);
       for (const collection of state.collections) for (const entry of collection.entries) { entry.imported = true; entry.pinQualified = false; if (entry.sourceKind !== 'fixture') entry.sourceKind = 'imported'; }
-      return { collections: state.collections, hardware: state.hardware, options: state.options };
+      return { kind: input.kind, collections: state.collections, hardware: state.hardware, options: state.options };
     }
     if (input.kind !== 'deeplined-research-dossier' || !Array.isArray(input.snapshots) || input.snapshots.length < 1 || input.snapshots.length > LIMITS.snapshots) fail('Expected a Deeplined comparison dossier or workspace backup.');
     const collection = emptyCollection(input.title || 'Imported research'), keys = new Set();
@@ -454,7 +479,24 @@
       if (keys.has(record.key)) fail('The dossier contains duplicate model revisions.');
       keys.add(record.key); return record;
     });
-    return { collections: [collection], hardware: input.hardware && typeof input.hardware === 'object' ? input.hardware : null, options: input.options && typeof input.options === 'object' ? input.options : {} };
+    return { kind: input.kind, collections: [collection], hardware: input.hardware && typeof input.hardware === 'object' ? input.hardware : null, options: input.options && typeof input.options === 'object' ? input.options : {} };
+  }
+  function mergeImportedWorkspace(state, data) {
+    const pristine = state.pristine === true && state.collections.length === 1 && state.collections[0].title === 'Local research' && state.collections[0].entries.length === 0;
+    if (!data || !Array.isArray(data.collections) || !data.collections.length) fail('The import has no research collections.');
+    if ((pristine ? 0 : state.collections.length) + data.collections.length > LIMITS.collections) fail('Import would exceed the ' + LIMITS.collections + ' collection limit.');
+    const retainedCount = pristine ? 0 : state.collections.reduce((sum, collection) => sum + collection.entries.length, 0);
+    if (retainedCount + data.collections.reduce((sum, collection) => sum + collection.entries.length, 0) > LIMITS.snapshots) fail('Import would exceed the ' + LIMITS.snapshots + ' snapshot limit.');
+    const candidate = cloneSafe(state);
+    if (pristine) candidate.collections = [];
+    const imported = data.collections.map(collection => ({ ...cloneSafe(collection), id: emptyCollection().id }));
+    candidate.collections.push(...imported);
+    if (pristine && data.kind === 'deeplined-research-workspace') {
+      if (data.hardware) candidate.hardware = cloneSafe(data.hardware);
+      candidate.options = cloneSafe(data.options || {});
+    }
+    candidate.pristine = false; candidate.activeCollectionId = imported[0].id; candidate.activeKey = imported[0].entries[0]?.key || ''; candidate.selectedKeys = [];
+    return candidate;
   }
   function formatNumber(value) {
     if (!finite(value)) return 'Unknown';
@@ -485,15 +527,17 @@
     const win = doc.defaultView || (typeof globalThis !== 'undefined' ? globalThis : {});
     const deployment = bridge.deployment || win.DeeplinedDeployment;
     const intelligence = bridge.intelligence || win.DeeplinedIntelligence;
+    const profiles = deployment?.HARDWARE_PROFILES || [];
     let localStore;
     try { localStore = bridge.storage === undefined ? win.localStorage : bridge.storage; } catch { localStore = null; }
-    const store = storageAdapter(localStore), restored = store.load();
+    const store = storageAdapter(localStore, source => {
+      if (!source.hardware) source.hardware = cloneSafe(profiles[0] || { id: 'custom', label: 'Custom CPU system', systemRamGiB: 32, systemReserveGiB: 4, gpuReserveGiB: 2, gpus: [] });
+      source.options = { ...(deployment?.DEFAULT_OPTIONS || {}), ...source.options }; return source;
+    }), restored = store.load();
     let state = restored.state, storageStatus = restored;
     let tab = 'library', activeBenchmark = '', run = null, runSerial = 0, destroyed = false;
     let localFilters = {}, fileFilter = '', profileComparisonKey = '';
-    const profiles = deployment?.HARDWARE_PROFILES || [];
-    if (!state.hardware) state.hardware = cloneSafe(profiles[0] || { id: 'custom', label: 'Custom CPU system', systemRamGiB: 32, systemReserveGiB: 4, gpuReserveGiB: 2, gpus: [] });
-    state.options = { ...(deployment?.DEFAULT_OPTIONS || {}), ...state.options };
+    const checkpoint = createWorkspaceCheckpoint(state);
     const refs = {};
     container.classList.add('dlw');
     container.setAttribute('aria-label', 'Model research workstation');
@@ -546,10 +590,18 @@
       refs.status.textContent = message;
       refs.status.className = 'dlw-status' + (error ? ' dlw-status-error' : '');
     }
-    function persist() {
+    function persist(raise = false) {
+      try { state.pristine = false; checkpoint.commit(state); }
+      catch (error) {
+        state = checkpoint.restore(); renderPanel(); renderHeader();
+        status('Change rejected: ' + error.message + ' Previously accepted work has been retained.', true);
+        if (raise) throw error;
+        return false;
+      }
       storageStatus = store.save(state);
       refs.storage.textContent = storageStatus.message;
       refs.storage.className = 'dlw-storage' + (storageStatus.persistent ? '' : ' dlw-warning-text');
+      return true;
     }
     function setTab(next) {
       if (!['library', 'compare', 'deployment', 'delivery'].includes(next)) return;
@@ -984,9 +1036,16 @@
     }
     function exportSelection(format, keys) {
       const records = Array.isArray(keys) ? keys.map(key => current().entries.find(record => record.key === key)).filter(Boolean) : selected().length ? selected() : active() ? [active()] : current().entries;
-      const dossier = buildDossier(records, { title: current().title, build: bridge.getBuildInfo?.() || {}, hardware: state.hardware, options: state.options, analyses: records.map(analysisFor), revisionComparisons: observedRevisionChanges(records, intelligence?.compareSnapshots) });
+      let dossier;
+      try { dossier = buildDossier(records, { title: current().title, build: bridge.getBuildInfo?.() || {}, hardware: state.hardware, options: state.options, analyses: records.map(analysisFor), revisionComparisons: observedRevisionChanges(records, intelligence?.compareSnapshots) }); }
+      catch (error) { fail('Comparison export rejected: ' + error.message + ' Select fewer snapshots, or use Backup all to preserve the complete accepted workspace.'); }
       const name = 'deeplined-' + current().title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
-      if (format === 'json') download(JSON.stringify(dossier, null, 2), name + '.json', 'application/json');
+      if (format === 'json') {
+        let raw;
+        try { raw = preparePortable(dossier).raw; }
+        catch (error) { fail('Comparison dossier export rejected: ' + error.message + ' Select fewer snapshots, or use Backup all to preserve the complete accepted workspace.'); }
+        download(raw, name + '.json', 'application/json');
+      }
       if (format === 'md') download(exportMarkdown(dossier), name + '.md', 'text/markdown');
       if (format === 'csv') download(exportCSV(dossier), name + '.csv', 'text/csv;charset=utf-8');
       status('Exported ' + records.length + ' revision snapshots with the current scenario and source identity.');
@@ -1012,7 +1071,7 @@
         if (!report || report.id !== id) fail('Acquired model identity does not match the requested repository.');
         if (options.revision && report.revision !== options.revision) fail('Acquired revision does not match the requested immutable revision.');
         const record = addReport(report);
-        status('Saved ' + id + ' · ' + (report.revision?.slice(0, 12) || 'revision unresolved') + '. Missing evidence remains visible.'); return record;
+        status((storageStatus.persistent ? 'Saved ' : 'Added to this session: ') + id + ' · ' + (report.revision?.slice(0, 12) || 'revision unresolved') + '. Missing evidence remains visible.' + (storageStatus.persistent ? '' : ' Browser persistence is unavailable; use Backup all to export your work.')); return record;
       } catch (error) {
         if (!destroyed && run?.serial === serial && !controller.signal.aborted) status('Could not acquire metadata: ' + error.message, true);
         return null;
@@ -1020,7 +1079,7 @@
     }
     function addReport(report, options = {}) {
       const record = createRecord(report, options), stored = upsertRecord(state, record);
-      state.activeKey = stored.key; persist();
+      state.activeKey = stored.key; persist(true);
       if (tab === 'library' || tab === 'delivery' || tab === 'deployment') renderPanel(); else renderHeader();
       return cloneSafe(stored);
     }
@@ -1039,18 +1098,15 @@
         for (const record of records.slice().reverse()) upsertRecord(candidate, record);
         candidate.activeKey = collection.entries[0]?.key || '';
         candidate.selectedKeys = collection.entries.slice(0, Math.min(3, LIMITS.comparison)).map(entry => entry.key);
-        state = candidate; persist(); setTab('library'); status('Loaded ' + reports.length + ' synthetic fixtures. These illustrate evidence and arithmetic; they are not real model measurements.');
+        state = candidate; persist(true); setTab('library'); status('Loaded ' + reports.length + ' synthetic fixtures. These illustrate evidence and arithmetic; they are not real model measurements.');
       } catch (error) { status('Could not load fixtures: ' + error.message, true); }
     }
     function importText(raw) {
       const data = parseImport(raw);
-      if (state.collections.length + data.collections.length > LIMITS.collections) fail('Import would exceed the ' + LIMITS.collections + ' collection limit.');
-      const count = state.collections.reduce((sum, item) => sum + item.entries.length, 0) + data.collections.reduce((sum, item) => sum + item.entries.length, 0);
-      if (count > LIMITS.snapshots) fail('Import would exceed the ' + LIMITS.snapshots + ' snapshot limit.');
-      cancel();
-      for (const collection of data.collections) { collection.id = emptyCollection().id; state.collections.push(collection); }
-      state.activeCollectionId = data.collections[0].id; state.activeKey = data.collections[0].entries[0]?.key || ''; state.selectedKeys = [];
-      persist(); setTab('library'); status('Imported ' + data.collections.length + ' collection(s). Source claims require independent review; current hardware settings were preserved.');
+      const freshRecovery = state.pristine === true && state.collections.length === 1 && state.collections[0].title === 'Local research' && state.collections[0].entries.length === 0 && data.kind === 'deeplined-research-workspace';
+      const candidate = mergeImportedWorkspace(state, data); prepareWorkspace(candidate);
+      cancel(); state = candidate;
+      persist(true); setTab('library'); status('Imported ' + data.collections.length + ' collection(s). Source claims require independent review; ' + (freshRecovery ? 'recorded hardware and scenario settings were restored.' : 'current hardware settings were preserved.'));
     }
     function buildShell() {
       container.replaceChildren();
@@ -1072,7 +1128,8 @@
       refs.collectionForm.append(name, create); refs.collectionForm.addEventListener('submit', event => {
         event.preventDefault(); if (state.collections.length >= LIMITS.collections) { status('The collection limit has been reached.', true); return; }
         cancel(); const collection = emptyCollection(name.value); state.collections.push(collection); state.activeCollectionId = collection.id; state.activeKey = ''; state.selectedKeys = [];
-        name.value = ''; refs.collectionForm.hidden = true; persist(); setTab('library');
+        if (!persist()) return;
+        name.value = ''; refs.collectionForm.hidden = true; setTab('library');
       }); container.append(refs.collectionForm);
       refs.tabs = el('div', 'dlw-tabs'); refs.tabs.setAttribute('role', 'tablist'); refs.tabs.setAttribute('aria-label', 'Research views');
       for (const [id, label] of [['library', 'Collection'], ['compare', 'Compare'], ['deployment', 'Deployment'], ['delivery', 'File plans']]) {
@@ -1105,7 +1162,7 @@
           if (bridge.showDiscovery) bridge.showDiscovery(); else { doc.getElementById('regex-search')?.scrollIntoView({ block: 'start', behavior: 'auto' }); doc.getElementById('regex-name')?.focus(); }
         }
         if (action === 'new-collection') { refs.collectionForm.hidden = !refs.collectionForm.hidden; if (!refs.collectionForm.hidden) refs.collectionForm.querySelector('input').focus(); }
-        if (action === 'select-visible') { state.selectedKeys = filterRecords(current().entries, localFilters).slice(0, LIMITS.comparison).map(item => item.key); persist(); renderPanel(); status('Selected ' + state.selectedKeys.length + ' visible snapshots for comparison.'); }
+        if (action === 'select-visible') { state.selectedKeys = filterRecords(current().entries, localFilters).slice(0, LIMITS.comparison).map(item => item.key); if (!persist()) return; renderPanel(); status('Selected ' + state.selectedKeys.length + ' visible snapshots for comparison.'); }
         if (action === 'inspect' && record) {
           if (record.sourceKind === 'fixture') status('The fixture is synthetic. Its metadata can be explored here; no live repository is implied.');
           else bridge.inspectModel?.(record.report.id, { revision: record.report.pinned ? record.report.revision : undefined });
@@ -1114,10 +1171,10 @@
         if (action === 'latest' && record) await acquire(record.report.id);
         if (action === 'remove' && record) {
           current().entries = current().entries.filter(item => item.key !== record.key); state.selectedKeys = state.selectedKeys.filter(key => key !== record.key); state.activeKey = current().entries[0]?.key || '';
-          persist(); renderPanel(); status('Removed the local snapshot. Source files were not changed.');
+          if (!persist()) return; renderPanel(); status('Removed the local snapshot. Source files were not changed.');
         }
         if (action.startsWith('export-')) exportSelection(action.slice(7), node.dataset.exportKeys ? JSON.parse(node.dataset.exportKeys) : null);
-        if (action === 'backup') { download(JSON.stringify(state, null, 2), 'deeplined-research-backup.json', 'application/json'); status('Exported all local collections, notes and scenario settings.'); }
+        if (action === 'backup') { download(checkpoint.serialize(), 'deeplined-research-backup.json', 'application/json'); status('Exported all accepted local collections, notes and scenario settings as a portable backup.'); }
         if (action === 'import') refs.importInput.click();
         if (action === 'download-plan' && record) {
           const plan = createDownloadPlan(record, refs.deliveryVariantId || record.selectedVariantId); download(JSON.stringify(plan, null, 2), 'deeplined-download-plan.json', 'application/json'); status('Exported the revision-pinned file plan. No model bytes were downloaded.');
@@ -1138,6 +1195,6 @@
       destroy() { destroyed = true; cancel(); container.removeEventListener('click', onAction); container.replaceChildren(); }
     };
   }
-  return Object.freeze({ SCHEMA_VERSION, STORAGE_KEY, LIMITS, stable, cloneSafe, validModelId, validPath, normalizeReport, createRecord, snapshotKey, initialState, validateWorkspace, storageAdapter, findCollection, upsertRecord, filterRecords, benchmarkContexts, benchmarkContextGaps, observedRevisionChanges, compareHardwareScenarios, pinnedFileURL, createDownloadPlan, csvCell, markdownCell, parameterCountInfo, buildDossier, exportCSV, exportMarkdown, parseImport, summaryRows, mount });
+  return Object.freeze({ SCHEMA_VERSION, STORAGE_KEY, LIMITS, stable, cloneSafe, validModelId, validPath, normalizeReport, createRecord, snapshotKey, initialState, validateWorkspace, exportWorkspace, createWorkspaceCheckpoint, mergeImportedWorkspace, storageAdapter, findCollection, upsertRecord, filterRecords, benchmarkContexts, benchmarkContextGaps, observedRevisionChanges, compareHardwareScenarios, pinnedFileURL, createDownloadPlan, csvCell, markdownCell, parameterCountInfo, buildDossier, exportCSV, exportMarkdown, parseImport, summaryRows, mount });
 });
 

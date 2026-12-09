@@ -563,3 +563,4 @@ Single-file, zero-dependency HuggingFace model explorer with 4-level expandable 
 - Added exact-source offline replay for captured live analyzer inputs, with source-hash checks and field/provenance differences. Live acquisition also exercises the same structured benchmark extractor on a public classifier's declared evaluations.
 - Added controlled browser acquisition and incremental save/cancel qualification using intercepted metadata and in-memory writable destinations, without transferring actual model weights.
 - File plans associate shard indexes with the selected directory and basename family, excluding neighboring alternative weight families and retaining warnings for missing or unclassified indexes.
+- Workspace recovery uses compact, bounded backups and atomic admission of aggregate changes; rejected additions and edits preserve the accepted session, while storage failures remain explicit and exportable.

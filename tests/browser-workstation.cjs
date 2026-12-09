@@ -195,6 +195,42 @@ async function capture(name) {
     });
     assert.equal(values.count, 0); assert.match(values.status, /revision.*match/i);
   });
+  await check('over-budget edits restore visible state and compact backup survives an oversized dossier', async () => {
+    const accepted = await page.evaluate(() => {
+      const R = DeeplinedResearch, host = document.createElement('section'); host.id = 'budget-recovery-test'; document.body.append(host);
+      const controller = R.mount(host, { storage: null, getBuildInfo: () => ({ version: 'synthetic-boundary-test', annotation: Array.from({ length: 4 }, () => 'z'.repeat(140000)) }) });
+      const report = { schemaVersion: 1, id: 'fixture/BudgetRecovery', revision: 'c'.repeat(40), pinned: false, sourceKind: 'fixture', fixture: { kind: 'synthetic' }, padding: Array.from({ length: 28 }, () => 'x'.repeat(140000)), files: { entries: [{ path: 'model.gguf', size: 1 }], variants: [{ id: 'weight', role: 'model', format: 'gguf', files: ['model.gguf'], bytes: 1, complete: true }], manifestComplete: true } };
+      const entry = R.createRecord(report, { notes: 'Accepted note remains.' }), candidate = controller.getState(); R.upsertRecord(candidate, entry); candidate.activeKey = entry.key;
+      const compact = R.exportWorkspace(candidate), recovered = R.mergeImportedWorkspace(R.initialState(), R.parseImport(compact));
+      const occupied = Math.max(new Blob([compact]).size, new Blob([JSON.stringify(recovered)]).size);
+      const room = R.LIMITS.workspaceBytes - occupied - 1024;
+      if (room < 0 || room > 150000) throw new Error('Unexpected test envelope size.');
+      entry.report.padding.push('y'.repeat(room)); controller.addReport(entry.report, { notes: entry.notes });
+      window.__budgetController = controller;
+      return { notes: entry.notes, bytes: new Blob([R.exportWorkspace(controller.getState())]).size };
+    });
+    assert.ok(accepted.bytes > 3 * 1048576 && accepted.bytes < 3.75 * 1048576);
+    const host = page.locator('#budget-recovery-test');
+    assert.match(await host.locator('.dlw-storage').innerText(), /session is retained.*Backup all/);
+    await host.getByLabel('Local research notes', { exact: true }).evaluate(control => { window.__budgetOldNotes = control; });
+    await host.getByLabel('Local research notes', { exact: true }).fill('n'.repeat(8000));
+    assert.equal(await host.getByLabel('Local research notes', { exact: true }).inputValue(), accepted.notes);
+    assert.equal(await page.evaluate(() => window.__budgetOldNotes.isConnected), false);
+    assert.match(await host.locator('.dlw-status').innerText(), /Change rejected:.*Previously accepted work has been retained/);
+    await page.evaluate(() => window.__budgetController.showTab('delivery'));
+    await host.getByRole('button', { name: 'JSON dossier', exact: true }).click();
+    assert.match(await host.locator('.dlw-status').innerText(), /dossier export rejected:.*Backup all/);
+    const backup = await downloadFrom(host.getByRole('button', { name: 'Backup all', exact: true }));
+    assert.ok(Buffer.byteLength(backup) <= 3.75 * 1048576);
+    const recovery = await page.evaluate(raw => {
+      const previous = window.__budgetController.getState(), target = document.createElement('section'); document.body.append(target);
+      const controller = DeeplinedResearch.mount(target, { storage: null }); controller.importText(raw);
+      const restored = controller.getState();
+      const result = { count: restored.collections.length, notes: restored.collections[0].entries[0].notes, settingsRestored: JSON.stringify(restored.hardware) === JSON.stringify(previous.hardware) && JSON.stringify(restored.options) === JSON.stringify(previous.options) };
+      controller.destroy(); target.remove(); window.__budgetController.destroy(); document.getElementById('budget-recovery-test').remove(); delete window.__budgetController; delete window.__budgetOldNotes; return result;
+    }, backup);
+    assert.equal(recovery.count, 1); assert.equal(recovery.notes, accepted.notes); assert.equal(recovery.settingsRestored, true);
+  });
   await check('all fixture UI workflows remain script-error-free and network-free', async () => {
     assert.deepEqual(checks, []); assert.deepEqual(externalRequests, []);
   });
